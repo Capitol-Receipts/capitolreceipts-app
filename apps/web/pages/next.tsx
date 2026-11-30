@@ -18,6 +18,7 @@ export default function NextPreview() {
         <link rel="stylesheet" href={`/app/css/friendly.css?v=${VER}`} />
         <link rel="stylesheet" href={`/app/css/desktop.css?v=${VER}`} />
         <link rel="stylesheet" href={`/app/css/hdr.css?v=${VER}`} />
+        <link rel="stylesheet" href={`/app/css/injected.css?v=${VER}`} />
       </Head>
       <NextApp />
     </>

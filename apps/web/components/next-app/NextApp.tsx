@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Icon } from './Icon';
+import Member from './Member';
+import { Mem, enrich } from '../../lib/next-app/member';
 import { dbAll, dbGet } from '../../lib/next-app/db';
 import { ST, fmtISO } from '../../lib/next-app/format';
 import { store } from '../../lib/next-app/store';
@@ -9,7 +11,7 @@ import { M, ord, Race, Cand, candImg, daysToElection, initials, lastName, leadPa
    so every screen is checked by putting it next to the live screen. Preview only: lives at /next. */
 
 type Member = { id: string; chamber: string; party: string; delegate?: boolean };
-type Data = { members: Member[]; nomCount: number; asOf: string };
+type Data = { members: Member[]; nomCount: number; asOf: string; asOfAll: Record<string, string> };
 
 const TRIES = ['Pelosi', 'Texas', 'H.R. 1', 'Pfizer', 'Agriculture', 'Cuellar', 'Lincoln', 'Realtors'];
 const SCOPES: [string, string, string | null][] = [['All', 'Everything', null], ['Congress', 'Congress', 'congress'], ['Senate', 'Senate', 'senate'], ['House', 'House', 'house'], ['Appointees', 'Appointees', 'appointees'], ['History', 'History', 'history']];
@@ -36,7 +38,7 @@ function useData(): Data | null {
         dbGet<{ key: string; value: any }[]>('app_meta?select=key,value&key=in.(asOf)'),
       ]);
       const asOf = Object.values(meta.find((r) => r.key === 'asOf')?.value || {}).filter((v: any) => /^\d{4}-\d\d-\d\d/.test(v || '')).sort().pop() as string;
-      if (live) setD({ members: rows.map((r) => r.lite), nomCount: noms.length, asOf });
+      if (live) setD({ members: rows.map((r) => r.lite), nomCount: noms.length, asOf, asOfAll: meta.find((r) => r.key === 'asOf')?.value || {} });
     })().catch(() => {});
     return () => { live = false; };
   }, []);
@@ -233,19 +235,32 @@ function Search({ data }: { data: Data | null }) {
 export default function NextApp() {
   const data = useData();
   const [tab, setTab] = useState('home');
+  const [stack, setStack] = useState<string[]>([]);
+  const racesRows = useLoaded<{ data: Race }>('races?select=data&order=id');
+  const races = useMemo(() => (racesRows ? racesRows.map((r) => r.data) : null), [racesRows]);
+  const en = useMemo(() => (data ? enrich(data.members as Mem[]) : null), [data]);
+  const open = (id: string) => { setStack((s) => [...s, id]); window.scrollTo(0, 0); };
+  // ?m=<bioguide id> opens a member directly (handy for checking one screen at a time)
+  useEffect(() => { const q = new URLSearchParams(location.search).get('m'); if (q) setStack([q]); }, []);
+  const top = stack[stack.length - 1];
+  const m0 = en && top ? en.list.find((m) => m.id === top) : null;
   return (
-    <>
-      <div id="app" role="main" tabIndex={-1}>
-        {tab === 'search' ? <Search data={data} /> : <Home data={data} />}
-      </div>
+    <div onClick={(e) => { const t = (e.target as HTMLElement).closest('[data-p]') as HTMLElement | null; if (t?.dataset.p) open(t.dataset.p); }}>
+      {m0 && en ? (
+        <Member key={m0.id} m0={m0} list={en.list} POOL={en.POOL} asOf={data?.asOfAll || null} races={races} onBack={() => setStack((s) => s.slice(0, -1))} />
+      ) : (
+        <div id="app" role="main" tabIndex={-1}>
+          {tab === 'search' ? <Search data={data} /> : <Home data={data} />}
+        </div>
+      )}
       <nav className="tabbar" aria-label="Main">
         <div className="in" id="tabbar">
           {TABS.map(([k, l]) => (
-            <button key={k} aria-current={k === tab ? 'page' : 'false'} onClick={() => { if (k === 'home' || k === 'search') { setTab(k); window.scrollTo(0, 0); } }}><Icon n={'tab_' + k} />{l}</button>
+            <button key={k} aria-current={k === tab && !m0 ? 'page' : 'false'} onClick={() => { if (k === 'home' || k === 'search') { setStack([]); setTab(k); window.scrollTo(0, 0); } }}><Icon n={'tab_' + k} />{l}</button>
           ))}
         </div>
       </nav>
       <div id="sheet" className="sheet" hidden><div className="panel" id="panel" role="dialog" aria-modal="true" /></div>
-    </>
+    </div>
   );
 }

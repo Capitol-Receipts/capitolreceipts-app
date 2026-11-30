@@ -14,3 +14,8 @@ export const fmtISO = (d?: string) => {
   const [y, m, dd] = d.split('-');
   return `${MON[+m - 1]} ${+dd}, ${y}`;
 };
+export const fmtUS = (d?: string) => {
+  if (!d) return '—';
+  const [m, dd, y] = d.split('/');
+  return `${MON[+m - 1]} ${+dd}, ${y}`;
+};
