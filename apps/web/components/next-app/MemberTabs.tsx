@@ -276,3 +276,70 @@ function CareerMore({ p }: { p: Mem }) {
     <Sec title="Go deeper"><div className="group">{links.map(([t, u], i) => <a key={i} className="row plain" style={{ gridTemplateColumns: '1fr auto' }} href={u} target="_blank" rel="noopener"><span>{t}</span><Chev /></a>)}</div></Sec>
   </>;
 }
+
+/* ---- More tab: collapsible sections (port of simple.js smProfile + extras.js) ---- */
+const OFFCAT: Record<string, string> = { staff: 'Staff pay', rent: 'Offices, phones & utilities', services: 'Other services', travel: 'Travel', mail: 'Mass mail', printing: 'Printing', supplies: 'Supplies', equipment: 'Equipment', shipping: 'Shipping', other: 'Other' };
+let caucusCache: Promise<any[]> | null = null;
+const loadCaucuses = () => caucusCache || (caucusCache = dbGet<{ data: any }[]>('caucuses?select=data').then((r) => r.map((x) => x.data).sort((a, b) => b.members.length - a.members.length)));
+const ageOf = (b?: string) => { if (!b) return null; const y = +String(b).slice(0, 4); return 2026 - y - ((b.length > 4 && b.slice(5) > '10-11') ? 1 : 0); };
+const Det = ({ title, extra, children }: { title: string; extra?: ReactNode; children: ReactNode }) => <details className="mdet"><summary><span>{title}</span><Chev /></summary><div className="mbody">{extra ? <div className="mextra">{extra}</div> : null}{children}</div></details>;
+const ProRow = ({ t, s }: { t: string; s: string }) => <button className="row plain" style={{ gridTemplateColumns: 'auto 1fr auto' }}><span className="pfi sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14" /></svg></span><span><span className="t">{t}</span><br /><span className="s">{s}</span></span><span className="probadge">PRO</span></button>;
+
+export function MoreTab({ m, career }: { m: Mem; career: Mem | null }) {
+  const [x, setX] = useState<Mem | null>(null);
+  const [cau, setCau] = useState<any[]>([]);
+  useEffect(() => {
+    let live = true; setX(null);
+    dbGet<{ data: Mem }[]>(`member_extras?select=data&id=eq.${m.id}`).then((r) => live && setX(r[0]?.data || {})).catch(() => live && setX({}));
+    loadCaucuses().then((c) => live && setCau(c)).catch(() => {});
+    return () => { live = false; };
+  }, [m.id]);
+  const mine = cau.filter((c) => c.members.includes(m.id));
+  const bio = career?.wx;
+  const born = career?.b ? (String(career.b).length > 4 ? fmtUS(career.b) : String(career.b)) : null;
+  const age = career?.b ? (career.dd ? career.dd - +String(career.b).slice(0, 4) : ageOf(String(career.b))) : null;
+  const links: [string, string][] = [];
+  if (career) {
+    if (!String(career.id).startsWith('X')) links.push(['Official biography (Congress)', `https://bioguide.congress.gov/search/bio/${career.id}`]);
+    if (career.w) links.push(['Wikipedia', `https://en.wikipedia.org/wiki/${encodeURIComponent(career.w.replace(/ /g, '_'))}`]);
+    if (career.bp) links.push(['Ballotpedia', `https://ballotpedia.org/${encodeURIComponent(career.bp.replace(/ /g, '_'))}`]);
+    if (career.gt) links.push(['GovTrack', `https://www.govtrack.us/congress/members/${career.gt}`]);
+    if (career.ic) links.push(['Every vote on Voteview', `https://voteview.com/person/${career.ic}`]);
+    if (career.os) links.push(['OpenSecrets', `https://www.opensecrets.org/members-of-congress/summary?cid=${career.os}`]);
+    if (career.vs) links.push(['Vote Smart', `https://justfacts.votesmart.org/candidate/${career.vs}`]);
+    const SOC: Record<string, [string, string]> = { twitter: ['X (Twitter)', 'https://x.com/'], facebook: ['Facebook', 'https://www.facebook.com/'], youtube: ['YouTube', 'https://www.youtube.com/'], instagram: ['Instagram', 'https://www.instagram.com/'] };
+    Object.entries(career.soc || {}).forEach(([k, v]) => { if (SOC[k]) links.push([`${SOC[k][0]} · ${v}`, SOC[k][1] + v]); });
+  }
+  const o = x?.office, e = x?.earmarks, l = x?.ld203, dn = x?.donors, tr: any[] = x?.trips || [];
+  const [tl, setTl] = useState(6), [el, setEl] = useState(6);
+  const [perf, setPerf] = useState<any>(null);
+  useEffect(() => { let live = true; dbGet<{ key: string; value: any }[]>('app_meta?select=key,value&key=eq.perf').then((r) => live && setPerf(r[0]?.value || null)).catch(() => {}); return () => { live = false; }; }, []);
+  const pr = perf?.m?.[m.id];
+  const pS = (v: number) => v == null || isNaN(v) ? '—' : (v > 0 ? '+' : '') + (v * 100).toFixed(0) + '%';
+  return (
+    <section className="sec" id="moredet"><div className="sh"><h2>More about {m.first || m.name.split(' ')[0]}</h2></div>
+      <div className="mgroup">
+        {bio ? <Det title="Background"><div className="sec"><div className="group pad"><p className="bio">{bio}</p>{career?.w ? <a className="s" style={{ fontSize: 13 }} href={`https://en.wikipedia.org/wiki/${encodeURIComponent(career.w.replace(/ /g, '_'))}`} target="_blank" rel="noopener">From Wikipedia · read more</a> : null}</div></div></Det> : null}
+        <Det title="About"><section className="sec"><div className="group">
+          {born && <div className="row kv"><span className="k">Born</span><span className="v">{born}</span></div>}
+          {age != null && <div className="row kv"><span className="k">Age</span><span className="v">{age}</span></div>}
+          {m.phone && <div className="row kv"><span className="k">Office phone</span><span className="v" style={{ userSelect: 'all' }}>{m.phone}</span></div>}
+          {m.url && <a className="row plain" style={{ gridTemplateColumns: '1fr auto' }} href={m.url} target="_blank" rel="noopener"><span>Official website</span><Chev /></a>}
+        </div></section></Det>
+        {links.length ? <Det title="Go deeper"><div className="sec"><div className="group">{links.map(([t, u], i) => <a key={i} className="row plain" style={{ gridTemplateColumns: '1fr auto' }} href={u} target="_blank" rel="noopener"><span>{t}</span><Chev /></a>)}</div></div></Det> : null}
+        {mine.length ? <Det title="Caucuses"><section className="sec"><div className="group">{mine.map((c) => <button key={c.id} className="row plain" style={{ gridTemplateColumns: '1fr auto' }}><span><span className="t">{c.name}</span><br /><span className="s">{c.members.length} members</span></span><Chev /></button>)}</div></section></Det> : null}
+        {o?.total ? <Det title="Office spending" extra={<span className="cap" style={{ padding: 0 }}>{o.period}</span>}><section className="sec"><div className="group pad"><div className="bigline"><b>{M(o.total)}</b><span>spent from their office budget</span></div><HBars rows={Object.entries(o).filter(([k, v]) => OFFCAT[k] && (v as number) > 0).sort((a, b) => (b[1] as number) - (a[1] as number)).map(([k, v]) => [OFFCAT[k], v])} /></div><div className="cap">Taxpayer money every House office gets for staff, offices and mail. From the House Statement of Disbursements.</div></section></Det> : null}
+        {tr.length ? <Det title="Trips paid for by private groups" extra={<span className="cap" style={{ padding: 0 }}>{tr.length}</span>}><section className="sec"><div className="group">{tr.slice(0, tl).map((r, i) => { const own = String(r[4] || '').toLowerCase().replace(/[^a-z]/g, '').includes(String(m.last || '').toLowerCase().replace(/[^a-z]/g, '')); return <a key={i} className="row plain" href={`https://disclosures-clerk.house.gov/gtimages/${own ? 'MT' : 'ST'}/${r[6]}/${r[5]}.pdf`} target="_blank" rel="noopener" style={{ gridTemplateColumns: '1fr auto' }}><span style={{ minWidth: 0 }}><span className="t">{r[2] || 'Trip'}</span><br /><span className="s">{r[0] ? fmtISO(r[0]) : ''} · paid by {r[3]}{r[4] ? ' · ' + r[4] : ''}</span></span><Chev /></a>; })}</div>{tr.length > tl && <button className="more" onClick={() => setTl(tr.length)}>Show all {tr.length}</button>}<div className="cap">Private groups can pay for travel connected to official duties if the House Ethics Committee approves it in advance. Each links to the filing.</div></section></Det> : null}
+        {e?.n ? <Det title="Earmarks requested" extra={<span className="cap" style={{ padding: 0 }}>FY2026</span>}><section className="sec"><div className="group pad"><div className="bigline"><b>{M(e.t)}</b><span>for {e.n} project{e.n > 1 ? 's' : ''} back home</span></div></div><div className="group" style={{ marginTop: 8 }}>{e.items.slice(0, el).map((i: any[], k: number) => <div key={k} className="row plain" style={{ gridTemplateColumns: '1fr auto', cursor: 'default' }}><span style={{ minWidth: 0 }}><span className="t">{i[1]}</span><br /><span className="s">{i[2]} · {i[3]}</span></span><span className="val">{M(i[0])}</span></div>)}</div>{e.items.length > el && <button className="more" onClick={() => setEl(el + 10)}>Show more</button>}<div className="cap">Funding members asked for in this year&apos;s spending bills for specific local projects. Projects requested jointly are counted for each member.</div></section></Det> : null}
+        {l?.t ? <Det title="Donations from lobbyists"><section className="sec"><div className="group pad"><div className="bigline"><b>{M(l.t)}</b><span>from {l.n} gifts by registered lobbyists and the firms, companies and groups that employ them, 2025–26</span></div><HBars rows={l.by.slice(0, 6)} /></div><div className="cap">From the semiannual contribution reports lobbyists and lobbying organizations must file (LD-203), including gifts from their PACs. Grouped by the lobbying organization.</div></section></Det> : null}
+        {dn && Object.keys(dn).length ? <Det title="Donors in past elections"><section className="sec">{Object.keys(dn).sort().reverse().map((y) => { const d = dn[y]; const ind = d.ind.filter((r: any[]) => !/^(Other|Retired|Not employed)/.test(r[0])).slice(0, 4); return <div key={y}><div className="yrvh">{+y - 1}–{String(y).slice(2)} cycle · {M(d.item)} from {ord(d.n)} itemized gifts</div><div className="group pad">{ind.length ? <HBars rows={ind} /> : <span className="s">No industry data.</span>}</div></div>; })}<div className="cap">Gifts over $200 from individuals, grouped by the donor&apos;s employer. From FEC filings.</div></section></Det> : null}
+        {x?.paper?.length ? <Det title="Trades from handwritten reports" extra={<span className="cap" style={{ padding: 0 }}>{ord(x.paperN || x.paper.length)}</span>}><section className="sec"><div className="group">{x.paper.slice(0, 10).map((r: any[], i: number) => <a key={i} className="row plain" href={r[3]} target="_blank" rel="noopener" style={{ gridTemplateColumns: '1fr auto' }}><span style={{ minWidth: 0 }}><span className="t">{r[2]}</span><br /><span className="s">{fmtISO(r[0])}{r[1] ? ' · ' + r[1] : ''}</span></span><Chev /></a>)}</div><div className="cap">Read automatically from scanned paper reports, so names may contain errors and amounts aren&apos;t shown. Check the original scan.</div></section></Det> : null}
+        {pr && (pr.n || pr.sn) ? <Det title="Stock picks vs the S&P 500" extra={<button>All members</button>}><section className="sec"><div className="group pad">
+          {pr.n ? <div className="bigline"><b className={pr.ex >= 0 ? 'up' : 'dn'}>{pS(pr.ret)}</b><span>average return on {pr.n} purchase{pr.n === 1 ? '' : 's'}, vs {pS(pr.spx)} for the S&amp;P 500 over the same days. {pr.beat != null ? `${pct(pr.beat)} of the picks beat the index.` : ''}</span></div> : null}
+          <button className="row plain" style={{ gridTemplateColumns: '1fr auto', marginTop: 6 }}><span><span className="t">See their best and worst picks</span><br /><span className="s">And how their sales timed the market</span></span><span className="probadge">PRO</span></button></div>
+          <div className="cap">Purchases since January 2025, from the trade-date close to the latest close ({fmtISO(perf.asOf)}), weighted by the reported dollar range. Not investment advice.</div></section></Det> : null}
+        {m.tradeN ? <Det title="Download the data"><section className="sec"><div className="group"><ProRow t="Download their stock trades" s="CSV for a spreadsheet" /><ProRow t="Download their donors" s="Industries, PACs and donor employers" /><ProRow t="Download their recent votes" s="How they voted, and whether it was with their party" /></div></section></Det> : null}
+      </div>
+    </section>
+  );
+}

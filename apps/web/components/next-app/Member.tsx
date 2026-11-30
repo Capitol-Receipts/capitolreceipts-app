@@ -4,7 +4,7 @@ import { fmtISO, fmtUS } from '../../lib/next-app/format';
 import { GLOSS } from '../../lib/next-app/gloss';
 import { M, ord, Race } from '../../lib/next-app/elections';
 import { Mem, PARTYNAME, prepCareer, Pool, SPEAKER, PN, derive, lobbiedVotes, lobbyPeriods, median, pct, plainMember, share, standouts, topIndustry } from '../../lib/next-app/member';
-import { CareerTab, InfluenceTab, MoneyTab, StocksTab, VotesTab } from './MemberTabs';
+import { CareerTab, InfluenceTab, MoneyTab, MoreTab, StocksTab, VotesTab } from './MemberTabs';
 import { store } from '../../lib/next-app/store';
 
 const svg = (d: ReactNode, sw = 2.2, extra: Record<string, string> = {}) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" {...extra}>{d}</svg>;
@@ -138,7 +138,7 @@ export default function Member({ m0, list, POOL, asOf, races, onBack }: Props) {
         {tab === 'votes' && <div id="ptbody"><VotesTab m={m} POOL={POOL} /></div>}
         {tab === 'influence' && <div id="ptbody"><InfluenceTab m={m} /></div>}
         {tab === 'career' && career && <div id="ptbody"><CareerTab p={career} /></div>}
-        {tab === 'more' && <div id="ptbody"><div className="sec"><div className="group"><div className="empty">This tab isn&apos;t in the preview yet.</div></div></div></div>}
+        {tab === 'more' && <><div id="ptbody" /><MoreTab m={m} career={career} /></>}
         {tab === 'overview' && <>
         <section className="pe-card"><div className="pe-h">The short version</div>
           <p>{gloss(plainMember(m, POOL, career))}</p>
