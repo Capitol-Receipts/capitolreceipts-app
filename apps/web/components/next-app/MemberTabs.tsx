@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { dbGet } from '../../lib/next-app/db';
-import { fmtISO, fmtUS, MON } from '../../lib/next-app/format';
-import { M } from '../../lib/next-app/elections';
+import { fmtISO, fmtUS, MON, ST } from '../../lib/next-app/format';
+import { M, ord } from '../../lib/next-app/elections';
 import { Mem, PN, Pool, SPEAKER, billName, lobbiedVotes, median, pct } from '../../lib/next-app/member';
 
 const Chev = () => <svg className="chev" viewBox="0 0 8 13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1.5 1.5 6.5 6.5 1.5 11.5" /></svg>;
@@ -149,5 +149,130 @@ export function InfluenceTab({ m }: { m: Mem }) {
     </Sec>
     {lv.length > 0 && <div className="sec"><div className="sh"><h2>Heavily lobbied votes</h2><button>See more</button></div><div className="group">{lv.map((x) => (
       <button className="row plain" key={x.b} style={{ gridTemplateColumns: '1fr auto auto' }}><span style={{ minWidth: 0 }}><span className="t">{x.r.s || billName(x.b)}</span><br /><span className="s">{billName(x.b)} · {x.n} groups lobbied</span></span><span className={'cast ' + word[x.c]}>{word[x.c]}</span><Chev /></button>))}</div></div>}
+  </>;
+}
+
+/* ---- Career tab (port of hist.js termList/rolesBlock/wealthBlock/ideologyBlock/keyVotes) ---- */
+const CROLE: Record<string, string> = { H: 'U.S. Representative', S: 'U.S. Senator', P: 'President', V: 'Vice President' };
+const cyrs = (a: number, b?: number) => (b && b !== a ? `${a}–${b > 2026 ? 'now' : b}` : `${a}`);
+const congLabel = (c: number) => { const s = 1787 + 2 * c; return `${s}–${String(s + 1).slice(2)}`; };
+let kvCache: Promise<any[]> | null = null;
+const loadKv = () => kvCache || (kvCache = dbGet<{ key: string; value: any }[]>('app_meta?select=key,value&key=eq.hist_kv').then((r) => r[0]?.value || []));
+
+export function CareerTab({ p }: { p: Mem }) {
+  const [kv, setKv] = useState<any[] | null>(null);
+  useEffect(() => { let live = true; if (p.kv?.length) loadKv().then((v) => live && setKv(v)).catch(() => {}); return () => { live = false; }; }, [p.id]);
+  const T: any[][] = (p.t || []).slice().reverse();
+  const off: any[][] = p.off || [];
+  const lr: any[][] = [];
+  (p.lr || []).forEach((o: any[]) => { const l = lr.at(-1); if (l && l[0] === o[0] && (l[2] || 9999) >= (o[1] || 0) - 1) l[2] = o[2]; else lr.push([...o]); });
+  const Row = ({ k, children }: { k: ReactNode; children: ReactNode }) => <div className="row kv" style={{ gridTemplateColumns: 'auto 1fr' }}><span className="k" style={{ minWidth: 86 }}>{k}</span><span className="v">{children}</span></div>;
+  const w: any[][] | undefined = p.wl;
+  const last = w?.length ? w[w.length - 1] : null;
+  const net = (r: any[]) => Math.max(0, (r[1] + r[2]) / 2 - (r[3] + r[4]) / 2);
+  const wrows: [string, number][] = (w || []).map((r) => [`'${String(r[0]).slice(2)}`, net(r)]);
+  let ide: ReactNode = null;
+  if (p.nmp) {
+    const [pc, c, ch] = p.nmp, left = Math.round(pc * 100);
+    ide = <Sec title="Left–right voting score" cap={<Cap>Based only on how they voted, compared with everyone serving at the same time. Political scientists call this DW-NOMINATE. It doesn&apos;t judge whether a vote was right.</Cap>}>
+      <div className="group pad"><div className="lr"><span className="lrb" /><i style={{ left: `${100 - left}%` }} /></div><div className="sparkl"><span>Left</span><span>Right</span></div>
+        <p style={{ margin: '10px 0 0', fontSize: 15 }}>{left >= 50 ? <>Voted more to the left than <b>{left}%</b></> : <>Voted more to the right than <b>{100 - left}%</b></>} of the {ch === 'S' ? 'Senate' : 'House'} in {congLabel(c)}.</p></div></Sec>;
+  }
+  let kvs: ReactNode = null;
+  if (p.kv?.length && kv) {
+    const rows = (p.kv as any[][]).map(([i, c]) => [kv[i], c] as [any, string]).filter((x) => x[0]).sort((a, b) => b[0].date.localeCompare(a[0].date));
+    const word = (v: any, c: string) => /guilty/i.test(v.q) ? (c === 'Y' ? 'Convict' : c === 'N' ? 'Acquit' : 'Missed') : (c === 'Y' ? 'Yes' : c === 'N' ? 'No' : 'Missed');
+    const passed = (v: any) => /guilty/i.test(v.q) ? v.yea >= Math.ceil((v.yea + v.nay) * 2 / 3) : !/fail|reject|not agreed/i.test(v.res) && v.yea > v.nay;
+    kvs = <Sec title="Landmark votes" aside={<span className="cap" style={{ padding: 0 }}>{rows.length}</span>} cap={<Cap>Final votes on major laws and impeachments since 1990, from Voteview roll calls. Shows only votes they were in office for.</Cap>}>
+      <div className="group">{rows.map(([v, c], i) => { const b = v.br || {}; const pb = (k: string) => b[k] ? `${k} ${b[k][0]}–${b[k][1]}` : ''; const g = /guilty/i.test(v.q);
+        return <div className="vote" key={i}><div className="vt">{v.label}</div><div className="vm"><span>{v.ch === 'H' ? 'House' : 'Senate'} · {v.year} · {passed(v) ? (g ? 'Convicted' : 'Passed') : (g ? 'Acquitted' : 'Failed')} {v.yea}–{v.nay}<br /><span style={{ fontSize: 12 }}>{[pb('R'), pb('D')].filter(Boolean).join(' · ')}</span></span><span className={`cast ${c === 'Y' ? 'Yes' : c === 'N' ? 'No' : 'Missed'}`}>{word(v, c)}</span></div></div>; })}</div></Sec>;
+  }
+  return <>
+    <div className="group">{T.map((t, i) => <Row key={i} k={cyrs(t[1], t[2])}>{CROLE[t[0]]}{t[3] ? <> · {ST[t[3]] || t[3]}{t[0] === 'H' ? (t[4] ? ` District ${t[4]}` : ' At large') : ''}</> : null}{t[5] ? <><br /><span className="s">{t[5]}</span></> : null}</Row>)}</div>
+    {(off.length || lr.length) ? <Sec title="Other roles"><div className="group">
+      {off.map((o, i) => <Row key={'o' + i} k={o[1] ? cyrs(+o[1].slice(0, 4), o[2] ? +o[2].slice(0, 4) : 2027) : ''}>{o[0]}</Row>)}
+      {lr.map((o, i) => <Row key={'l' + i} k={o[1] ? cyrs(o[1], o[2] || 2027) : ''}>{o[0]}</Row>)}</div></Sec> : null}
+    {last ? <Sec title="Personal finances" cap={<Cap>From annual House and Senate financial disclosures. Members report values only in broad ranges, so this is a rough estimate. Their home and government retirement aren&apos;t included.</Cap>}>
+      <div className="group pad">
+        <div className="bigline"><b>{M(net(last))}</b><span>estimated net worth (middle of the reported ranges), {last[0]} report</span></div>
+        <div className="tiles" style={{ margin: '12px -16px 0', borderTop: '1px solid var(--hair)' }}><div><b>{M(last[1])}–{M(last[2])}</b><span>Assets ({last[5]} listed)</span></div><div><b>{last[3] || last[4] ? `${M(last[3])}–${M(last[4])}` : 'None'}</b><span>Debts</span></div></div>
+        {wrows.length > 1 && <><div style={{ marginTop: 14 }}><ColChart rows={wrows} fmt={M} showVals={false} every={Math.max(1, Math.ceil(wrows.length / 7))} h={120} /></div><div className="cap" style={{ padding: '6px 0 0' }}>Middle of the estimated range, each year.</div></>}
+      </div></Sec> : null}
+    {ide}{kvs}<CareerMore p={p} />
+  </>;
+}
+
+const BTY: Record<string, string> = { hr: 'H.R.', s: 'S.', hjres: 'H.J.Res.', sjres: 'S.J.Res.', hres: 'H.Res.', sres: 'S.Res.', hconres: 'H.Con.Res.', sconres: 'S.Con.Res.' };
+function BillRow({ k, sub, right }: { k: string; sub: string; right?: ReactNode }) {
+  const [c, ty, n] = k.split('-'); const label = `${BTY[ty] || ty} ${+n}`;
+  return <button className="row plain" style={{ gridTemplateColumns: '1fr auto auto', cursor: 'default' }}><span style={{ minWidth: 0 }}><span className="t clamp">{sub || label}</span><span className="s">{label} · {congLabel(+c)}</span></span>{right}</button>;
+}
+const tradeRow = (t: any[], i: number) => { const [d, ty, tick, asset, lo, hi, own] = t; return <div className="vote" key={i}><div className="vt">{tick ? <><span className="num" style={{ fontSize: 17 }}>{tick}</span> · </> : null}{asset}</div><div className="vm"><span>{fmtISO(d)} · {own || 'Self'} · {rangeTxt(lo, hi)}</span><span className={`cast ${ty === 'Buy' ? 'Yes' : /Sell/.test(ty) ? 'No' : ''}`}>{ty}</span></div></div>; };
+
+function CareerMore({ p }: { p: Mem }) {
+  const [lim, setLim] = useState(20);
+  const ev = (n: number) => Math.max(1, Math.ceil(n / 6));
+  const v: any[][] = p.v || [];
+  const b = p.bl, f: any[][] = p.fec || [], th = p.th;
+  const links: [string, string][] = [];
+  if (!String(p.id).startsWith('X')) links.push(['Official biography (Congress)', `https://bioguide.congress.gov/search/bio/${p.id}`]);
+  if (p.w) links.push(['Wikipedia', `https://en.wikipedia.org/wiki/${encodeURIComponent(p.w.replace(/ /g, '_'))}`]);
+  if (p.bp) links.push(['Ballotpedia', `https://ballotpedia.org/${encodeURIComponent(p.bp.replace(/ /g, '_'))}`]);
+  if (p.gt) links.push(['GovTrack', `https://www.govtrack.us/congress/members/${p.gt}`]);
+  if (p.ic) links.push(['Every vote on Voteview', `https://voteview.com/person/${p.ic}`]);
+  if (p.os) links.push(['OpenSecrets', `https://www.opensecrets.org/members-of-congress/summary?cid=${p.os}`]);
+  if (p.vs) links.push(['Vote Smart', `https://justfacts.votesmart.org/candidate/${p.vs}`]);
+  const SOC: Record<string, [string, string]> = { twitter: ['X (Twitter)', 'https://x.com/'], facebook: ['Facebook', 'https://www.facebook.com/'], youtube: ['YouTube', 'https://www.youtube.com/'], instagram: ['Instagram', 'https://www.instagram.com/'] };
+  Object.entries(p.soc || {}).forEach(([k, val]) => { if (SOC[k]) links.push([`${SOC[k][0]} · ${val}`, SOC[k][1] + val]); });
+
+  const vrows: [string, number][] = v.map((x) => [congLabel(x[0]).slice(0, 4), x[2] ? x[3] / x[2] : 0]);
+  const voted = v.reduce((a, x) => a + x[3], 0);
+  const loy: [string, number][] = v.filter((x) => x[4] >= 20).map((x) => [congLabel(x[0]).slice(0, 4), x[5] / x[4]]);
+  const brows: [string, number][] = b ? b.pc.map((x: any[]) => [congLabel(x[0]).slice(0, 4), x[1]]) : [];
+  const frows: [string, number][] = f.map((x) => [`'${String(x[0]).slice(2)}`, x[1]]);
+  const ftot = f.reduce((a, x) => a + x[1], 0), fpac = f.reduce((a, x) => a + x[3], 0), find = f.reduce((a, x) => a + x[2], 0);
+  const yrs: any[][] = (th?.yrs || []).map((r: any[]) => r.slice());
+  if (p.tradeN) { const by: Record<string, number> = {}; (p.tradeByMonth || []).forEach(([mo, c]: [string, number]) => { by[mo.slice(0, 4)] = (by[mo.slice(0, 4)] || 0) + c; }); Object.entries(by).forEach(([y, c]) => { if (c && !yrs.some((r) => r[0] === +y)) yrs.push([+y, c, 0, 0, 0, 0]); }); yrs.sort((a, c) => a[0] - c[0]); }
+  const ttot = yrs.reduce((a, r) => a + r[1], 0);
+  const trows: [string, number][] = yrs.map((r) => [`'${String(r[0]).slice(2)}`, r[1]]);
+  const all: any[][] = th?.all || [];
+  const pc = p.pacc;
+  return <>
+    {v.length ? <Sec title="Votes over the years">
+      <div className="group pad">
+        <div className="bigline"><b>{ord(p.elig - voted)}</b><span>votes cast out of {ord(p.elig)} ({pct(p.missRate ?? (voted / (p.elig || 1)), 1)} missed)</span></div>
+        <div style={{ marginTop: 12 }}><ColChart rows={vrows} showVals={vrows.length <= 8} fmt={(x) => pct(x, 0)} every={ev(vrows.length)} h={130} flag={(r) => r[1] > 0.2} /></div>
+        <div className="cap" style={{ padding: '6px 0 0' }}>Share of roll-call votes missed in each two-year Congress. Orange: more than 1 in 5.</div>
+        {loy.length > 1 && <><div style={{ marginTop: 14 }}><ColChart rows={loy} showVals={false} every={ev(v.length)} h={110} /></div><div className="cap" style={{ padding: '6px 0 0' }}>How often they sided with their own party when the two biggest parties split{p.loyal != null ? <>: <b>{pct(p.loyal, 1)}</b> over their career</> : ''}.</div></>}
+      </div></Sec> : null}
+    {b ? <>
+      <Sec title="Bills they wrote" cap={b.areas?.length ? <Cap>Most common topics: {b.areas.map((a: any[]) => a[0]).join(', ')}.</Cap> : undefined}>
+        <div className="group">
+          <div className="tiles"><div><b>{ord(b.n)}</b><span>Bills introduced{b.pc?.[0] ? ` since ${1787 + 2 * b.pc[0][0]}` : ''}</span></div><div><b>{ord(b.law)}</b><span>Became law ({b.n ? pct(b.law / b.n, 1) : '—'})</span></div></div>
+          {brows.length > 1 && <div className="pad" style={{ padding: '0 16px 14px' }}><ColChart rows={brows} showVals={brows.length <= 8} every={ev(brows.length)} h={120} flag={(r) => (b.pc.find((x: any[]) => congLabel(x[0]).slice(0, 4) === r[0]) || [])[2] > 0} /><div className="cap" style={{ padding: '6px 0 0' }}>Bills introduced each Congress. Orange: at least one became law.</div></div>}
+        </div></Sec>
+      {b.laws?.length ? <Sec title="Their bills that became law" cap={b.law > b.laws.length ? <Cap>Showing the {b.laws.length} most recent of {b.law}.</Cap> : undefined}><div className="group">{b.laws.map((l: any[], i: number) => <BillRow key={i} k={l[4]} sub={l[2]} right={<span className="cast Yes">Law</span>} />)}</div></Sec> : null}
+      {b.new?.length ? <Sec title="Newest bills"><div className="group">{b.new.map((l: any[], i: number) => <BillRow key={i} k={l[5]} sub={l[2]} />)}</div></Sec> : null}
+      {b.pop?.length ? <Sec title="Bills with the most co-sponsors" cap={<Cap>Bill records go back to 1947.</Cap>}><div className="group">{b.pop.map((l: any[], i: number) => <BillRow key={i} k={l[5]} sub={l[2]} right={<span className="val" style={{ fontSize: 15 }}>{ord(l[3])}<small> co-sponsors</small></span>} />)}</div></Sec> : null}
+    </> : null}
+    {f.length ? <Sec title="Campaign money, every election" cap={<Cap>From FEC candidate summaries. FEC electronic records start with the 1979–80 cycle.</Cap>}>
+      <div className="group pad">
+        <div className="bigline"><b>{M(ftot)}</b><span>raised across {f.length} election cycle{f.length > 1 ? 's' : ''} since {f[0][0] - 1}</span></div>
+        <div style={{ marginTop: 12 }}><ColChart rows={frows} fmt={M} showVals={frows.length <= 7} every={Math.max(1, Math.ceil(frows.length / 7))} h={140} /></div>
+        <div className="mini-legend" style={{ marginTop: 8 }}><span>From individuals {pct(find / (ftot || 1))}</span><span>From PACs {pct(fpac / (ftot || 1))}</span></div>
+      </div></Sec> : null}
+    {pc ? <Sec title="Biggest PAC donors, whole career" cap={<Cap>{M(pc.tot)} from {ord(pc.n)} PACs and party committees since {Math.min(...pc.top.map((x: any[]) => x[2]))}, from FEC records.</Cap>}>
+      <div className="group">{pc.top.map(([n, val, a, bb, org]: any[], i: number) => <div key={i} className="row plain" style={{ cursor: 'default', gridTemplateColumns: 'auto 1fr auto' }}><span className="rank">{i + 1}</span><span style={{ minWidth: 0 }}><span className="t">{n}</span><br /><span className="s">{org ? org + ' · ' : ''}{a === bb ? a : `${a}–${bb}`}</span></span><span className="val" style={{ fontSize: 15 }}>{M(val)}</span></div>)}</div></Sec> : null}
+    {(yrs.length || th?.paper) ? <>
+      <Sec title="Stock trades over the years" cap={<Cap>From House reports since 2015 and Senate reports since 2012{th?.paper ? `. ${th.paper} older report${th.paper > 1 ? 's were' : ' was'} filed on paper and isn't itemized` : ''}.</Cap>}>
+        <div className="group pad">
+          <div className="bigline"><b>{ord(ttot)}</b><span>trades reported{yrs.length ? ` from ${yrs[0][0]} to ${yrs[yrs.length - 1][0]}` : ''}</span></div>
+          {trows.length ? <div style={{ marginTop: 12 }}><ColChart rows={trows} every={Math.max(1, Math.ceil(trows.length / 7))} h={120} /></div> : null}
+          {th?.ticks?.length ? <div className="mini-legend" style={{ marginTop: 10 }}><span>Most traded: {th.ticks.slice(0, 5).map(([t, n]: any[]) => `${t} (${n})`).join(', ')}</span></div> : null}
+        </div></Sec>
+      {th?.big?.length ? <Sec title="Biggest trades" cap={<Cap>Ranked by the top of each reported value range.</Cap>}><div className="group">{th.big.map(tradeRow)}</div></Sec> : null}
+      {all.length ? <Sec title="Every past trade" aside={<span className="cap" style={{ padding: 0 }}>{ord(all.length)}</span>}><div className="group">{all.slice(0, lim).map(tradeRow)}</div>{all.length > lim && <button className="more" onClick={() => setLim(lim + 20)}>Show more trades</button>}</Sec> : null}
+    </> : null}
+    <Sec title="Go deeper"><div className="group">{links.map(([t, u], i) => <a key={i} className="row plain" style={{ gridTemplateColumns: '1fr auto' }} href={u} target="_blank" rel="noopener"><span>{t}</span><Chev /></a>)}</div></Sec>
   </>;
 }
