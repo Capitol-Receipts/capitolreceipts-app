@@ -3,6 +3,7 @@ import { Icon } from './Icon';
 import { dbAll, dbGet } from '../../lib/next-app/db';
 import { ST, fmtISO } from '../../lib/next-app/format';
 import { store } from '../../lib/next-app/store';
+import { M, ord, Race, Cand, candImg, daysToElection, initials, lastName, leadPair, pc, raceName, pviText, resShort, resTagText, splitOf, toWatch } from '../../lib/next-app/elections';
 
 /* React version of the app, built to look identical to the current one. It reuses the same CSS files and class names,
    so every screen is checked by putting it next to the live screen. Preview only: lives at /next. */
@@ -42,7 +43,85 @@ function useData(): Data | null {
   return d;
 }
 
+type Trade = { first_seen: string; comm: unknown };
+function useLoaded<T>(path: string): T[] | null {
+  const [v, setV] = useState<T[] | null>(null);
+  useEffect(() => { let live = true; dbAll<any>(path).then((r) => live && setV(r as T[])).catch(() => {}); return () => { live = false; }; }, [path]);
+  return v;
+}
+
+function CandFace({ c, size, byId }: { c: Cand; size: number; byId: Record<string, Member> }) {
+  const m = c.bg ? byId[c.bg] : null;
+  const prty = m ? m.party : pc(c.p);
+  const st = { width: size + 'px', height: size + 'px' };
+  if (m) return <img className={'face ring-' + prty} style={st} src={`/face/${m.id}.webp?v=1`} loading="lazy" decoding="async" alt="" />;
+  const fb = <span className={'face fb ring-' + prty} style={{ ...st, fontSize: Math.round(size * 0.36) + 'px' }}>{initials(c.n)}</span>;
+  if (!c.img) return fb;
+  return <span className="cface" style={st}>{fb}<img className={'face ring-' + prty} style={st} src={candImg(c.img)} alt="" decoding="async" onError={(e) => e.currentTarget.remove()} /></span>;
+}
+
+function FeatCard({ r, byId }: { r: Race; byId: Record<string, Member> }) {
+  const lead = leadPair(r);
+  return (
+    <button className="fcard">
+      <span className="fk">{raceName(r)}</span>{' '}
+      <span className="fm">
+        {lead.map((c, i) => (
+          <span key={c.n} style={{ display: 'contents' }}>
+            {i === 1 && lead.length === 2 && <span className="fvs">vs</span>}
+            <span className="fside"><CandFace c={c} size={58} byId={byId} /><b>{lastName(c.n)}</b><em className={'p-' + pc(c.p)}>{c.p === 'D' ? 'Dem.' : c.p === 'R' ? 'Rep.' : c.pl || 'Ind.'}{c.inc ? ' · inc.' : ''}</em></span>
+          </span>
+        ))}
+      </span>{' '}
+      <span className="ff">
+        <span>{r.res ? resShort(r) : pviText(r.pvi)}</span>
+        {r.res ? <span className={'rtag p-' + pc(r.res.p)}>{resTagText(r)}</span> : <b>{M(r.ot || 0)} <small>outside</small></b>}
+      </span>
+    </button>
+  );
+}
+
+function ElectionsBlock({ races, byId }: { races: Race[] | null; byId: Record<string, Member> }) {
+  const days = daysToElection();
+  const house = races ? splitOf(races.filter((r) => r.o === 'H')) : null;
+  const hasRes = !!races?.some((r) => r.res);
+  return (
+    <section className="sec elhome wide">
+      <div className="sh"><h2>2026 elections</h2><button>All races</button></div>{' '}
+      <div className="elhomegrid">
+        <button className="elcard">
+          {days < 0 ? (hasRes && house ? (
+            <><span className="elk">Held Nov 3, 2026</span><b>Results</b><span className="eld">House: {house.D} Democratic, {house.R} Republican</span><span>Who won each race, which seats changed party, and the money behind them.</span></>
+          ) : (
+            <><span className="elk">Held Nov 3, 2026</span><b>Races</b><span className="eld">and the money</span></>
+          )) : (
+            <><span className="elk">Nov 3, 2026</span><b>{days} days</b><span className="eld">until Election Day</span></>
+          )}
+        </button>{' '}
+        {races && toWatch(races, 3).map((r) => <FeatCard key={r.id} r={r} byId={byId} />)}
+      </div>{' '}
+    </section>
+  );
+}
+
+function RadarTeaser({ feed }: { feed: Trade[] | null }) {
+  if (!feed) return null;
+  const wk = feed.filter((t) => Date.now() - new Date(t.first_seen).getTime() < 30 * 864e5);
+  const c = wk.filter((t) => t.comm).length;
+  return (
+    <button className="rteaser">
+      <span className="pfi"><Icon n="radar" /></span>
+      <span><b>Conflict radar</b><span>{wk.length ? `${ord(wk.length)} trades flagged in the last 30 days${c ? `, ${c} tied to the member’s own committees` : ''}` : 'Trades tied to members’ own committees, and trades over $250K'}</span></span>
+      <Icon n="chev" />
+    </button>
+  );
+}
+
 function Home({ data }: { data: Data | null }) {
+  const racesRows = useLoaded<{ data: Race }>('races?select=data&order=id');
+  const races = useMemo(() => (racesRows ? racesRows.map((r) => r.data) : null), [racesRows]);
+  const feed = useLoaded<Trade>('trade_feed?select=first_seen,comm&or=(comm.not.is.null,hi.gte.250001)&order=first_seen.desc,tdate.desc');
+  const byId = useMemo(() => Object.fromEntries((data?.members || []).map((m) => [m.id, m])), [data]);
   const [zip, setZip] = useState('');
   const [msg, setMsg] = useState('');
   useEffect(() => { setZip(store.get('zip', '')); }, []);
@@ -94,6 +173,8 @@ function Home({ data }: { data: Data | null }) {
           </details>
         </div>
       </section>
+      <RadarTeaser feed={feed} />
+      <ElectionsBlock races={races} byId={byId} />
       <section className="sec"><div className="sh"><h2>Browse</h2></div>
         <div className="bgrid">
           {BROWSE.map(([k, cls, ic, label, sub]) => (
