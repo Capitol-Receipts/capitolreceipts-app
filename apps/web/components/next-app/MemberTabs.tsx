@@ -126,3 +126,28 @@ export function VotesTab({ m, POOL }: { m: Mem; POOL: Record<string, Pool> }) {
     <Sec title="Party loyalty"><div className="group pad"><div className="bigline"><b>{pct(m.unity, 1)}</b><span>sided with {PN[m.caucus]}s on {m.unityN} votes where the parties split</span></div></div></Sec>
   </>;
 }
+
+export function InfluenceTab({ m }: { m: Mem }) {
+  const [lim, setLim] = useState(12);
+  const [lv, setLv] = useState<{ n: number; b: string; c: string; r: any }[]>([]);
+  useEffect(() => { lobbiedVotes(m).then((x) => setLv(x.slice(0, 3))).catch(() => {}); }, [m.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rev: any[][] = m.revolving || [];
+  const word: Record<string, string> = { Y: 'Yes', N: 'No', M: 'Missed' };
+  return <>
+    {m.chamber === 'House'
+      ? <Sec title="House Ethics Committee" aside={<span className="cap" style={{ padding: 0 }}>{m.ethN}</span>} cap={<Cap>In the committee&apos;s own words. A review is not a finding of wrongdoing.</Cap>}>
+        <div className="group">{m.ethN ? m.ethics.map(([d, st, txt]: any[], i: number) => (
+          <div className="item" key={i}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}><span className="kind" style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--soft)' }}>{fmtISO(d)}</span><span className="tag off">{st}</span></div><p>{txt}</p><button className="link" style={{ fontSize: 14, textDecoration: 'underline' }}>Full statement and documents</button></div>
+        )) : <div className="empty">No public Ethics Committee statements about this member since January 2025.</div>}</div></Sec>
+      : <Sec title="Senate Ethics Committee"><div className="group"><div className="empty">The Senate Ethics Committee rarely publishes actions about individual senators. None are on record for this senator since January 2025.</div></div></Sec>}
+    <Sec title="Former staff now lobbying" aside={<span className="cap" style={{ padding: 0 }}>{rev.length}</span>} cap={<Cap>Lobbyists must list government jobs they held in the past 20 years. This is legal, and common. We match the member&apos;s full name in that job description.</Cap>}>
+      <div className="group">{rev.length ? rev.slice(0, lim).map(([n, pos, firm, cl]: any[], i: number) => (
+        <div className="item" key={i}><h3>{n}</h3><p className="s" style={{ color: 'var(--soft)', fontSize: 13 }}>Past job: {pos}</p>
+          <p>Lobbies for {cl.join(', ')}{firm && !cl.some((c: string) => c.toUpperCase() === firm.toUpperCase()) ? <> <span className="s" style={{ color: 'var(--soft)' }}>(via {String(firm).toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())})</span></> : null}</p></div>
+      )) : <div className="empty">No current lobbyists list a job in this member’s office.</div>}</div>
+      {rev.length > lim && <button className="more" onClick={() => setLim(rev.length)}>Show all {rev.length}</button>}
+    </Sec>
+    {lv.length > 0 && <div className="sec"><div className="sh"><h2>Heavily lobbied votes</h2><button>See more</button></div><div className="group">{lv.map((x) => (
+      <button className="row plain" key={x.b} style={{ gridTemplateColumns: '1fr auto auto' }}><span style={{ minWidth: 0 }}><span className="t">{x.r.s || billName(x.b)}</span><br /><span className="s">{billName(x.b)} · {x.n} groups lobbied</span></span><span className={'cast ' + word[x.c]}>{word[x.c]}</span><Chev /></button>))}</div></div>}
+  </>;
+}
