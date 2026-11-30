@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Icon } from './Icon';
 import Member from './Member';
 import Results from './Results';
+import Rankings from './Rankings';
 import { Mem, enrich } from '../../lib/next-app/member';
 import { dbAll, dbGet } from '../../lib/next-app/db';
 import { ST, fmtISO } from '../../lib/next-app/format';
@@ -252,7 +253,7 @@ export default function NextApp() {
         <Member key={m0.id} m0={m0} list={en.list} POOL={en.POOL} asOf={data?.asOfAll || null} races={races} onBack={() => setStack((s) => s.slice(0, -1))} />
       ) : (
         <div id="app" role="main" tabIndex={-1}>
-          {q.trim() ? (
+          {tab === 'rankhub' && !q.trim() ? (en ? <Rankings list={en.list} onBack={() => setTab('home')} /> : null) : q.trim() ? (
             <div className="wrap"><SearchBar withMenu={tab === 'search'} q={q} setQ={setQ} />{en && <Results q={q} list={en.list} />}</div>
           ) : tab === 'search' ? <Search data={data} q={q} setQ={setQ} /> : <Home data={data} q={q} setQ={setQ} />}
         </div>
@@ -260,7 +261,7 @@ export default function NextApp() {
       <nav className="tabbar" aria-label="Main">
         <div className="in" id="tabbar">
           {TABS.map(([k, l]) => (
-            <button key={k} aria-current={k === tab && !m0 ? 'page' : 'false'} onClick={() => { if (k === 'home' || k === 'search') { setStack([]); setTab(k); window.scrollTo(0, 0); } }}><Icon n={'tab_' + k} />{l}</button>
+            <button key={k} aria-current={k === tab && !m0 ? 'page' : 'false'} onClick={() => { if (k === 'home' || k === 'search' || k === 'rankhub') { setStack([]); setTab(k); window.scrollTo(0, 0); } }}><Icon n={'tab_' + k} />{l}</button>
           ))}
         </div>
       </nav>

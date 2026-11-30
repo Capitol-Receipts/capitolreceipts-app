@@ -15,6 +15,7 @@ const CAT: Record<string, { name: string; icon: ReactNode }> = {
   confirm: { name: 'Appointees', icon: svg(<path d="M4 12l5 5L20 6" />) },
   ethics: { name: 'Ethics', icon: svg(<path d="M12 3v18M5 21h14M6 7h12M6 7l-3 7h6zM18 7l-3 7h6z" />) },
 };
+export const svgIcon = svg;
 const Chev = () => <svg className="chev" viewBox="0 0 8 13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1.5 1.5 6.5 6.5 1.5 11.5" /></svg>;
 
 /** First use of each glossary term in a screen becomes a tappable term, like the current app (friendly.js glossify). */
