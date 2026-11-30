@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Icon } from './Icon';
 import Member from './Member';
+import Results from './Results';
 import { Mem, enrich } from '../../lib/next-app/member';
 import { dbAll, dbGet } from '../../lib/next-app/db';
 import { ST, fmtISO } from '../../lib/next-app/format';
@@ -184,11 +185,11 @@ function BrowseParty({ data }: { data: Data | null }) {
   );
 }
 
-function SearchBar({ withMenu }: { withMenu: boolean }) {
+function SearchBar({ withMenu, q = '', setQ }: { withMenu: boolean; q?: string; setQ?: (v: string) => void }) {
   return (
     <div className="shead">
       <div className="sbar">
-        <label className="sfield"><Icon n="search" /><input id="q" type="search" placeholder="Search people, bills, groups, committees" aria-label="Search" autoComplete="off" enterKeyHint="search" /></label>
+        <label className="sfield"><Icon n="search" /><input id="q" type="search" placeholder="Search people, bills, groups, committees" aria-label="Search" autoComplete="off" enterKeyHint="search" value={q} onChange={(e) => setQ?.(e.target.value)} />{q && <button className="sclear" aria-label="Clear search" onClick={() => setQ?.('')}>×</button>}</label>
         {withMenu && <button className="hamb" aria-label="Open menu"><Icon n="hamb" /></button>}
       </div>
       <div className="scopes">{SCOPES.map(([k, l, ic]) => <button key={k} aria-pressed={k === 'All'}>{ic && <Icon n={ic} />}{l}</button>)}</div>
@@ -196,7 +197,7 @@ function SearchBar({ withMenu }: { withMenu: boolean }) {
   );
 }
 
-function Home({ data }: { data: Data | null }) {
+function Home({ data, q, setQ }: { data: Data | null; q: string; setQ: (v: string) => void }) {
   const racesRows = useLoaded<{ data: Race }>('races?select=data&order=id');
   const races = useMemo(() => (racesRows ? racesRows.map((r) => r.data) : null), [racesRows]);
   const feed = useLoaded<Trade>('trade_feed?select=first_seen,comm&or=(comm.not.is.null,hi.gte.250001)&order=first_seen.desc,tdate.desc');
@@ -212,7 +213,7 @@ function Home({ data }: { data: Data | null }) {
         <h1 className="hello">Who&apos;s in Congress, who pays them, and how they vote.</h1>
         <button className="langbtn notr">Español</button>
       </div>
-      <SearchBar withMenu={false} />
+      <SearchBar withMenu={false} q={q} setQ={setQ} />
       <ZipPicker wrapClass="sec smzip" />
       <RadarTeaser feed={feed} />
       <ElectionsBlock races={races} byId={byId} />
@@ -221,10 +222,10 @@ function Home({ data }: { data: Data | null }) {
   );
 }
 
-function Search({ data }: { data: Data | null }) {
+function Search({ data, q, setQ }: { data: Data | null; q: string; setQ: (v: string) => void }) {
   return (
     <div className="wrap">
-      <SearchBar withMenu />
+      <SearchBar withMenu q={q} setQ={setQ} />
       <div className="lbanner bg-old" style={{ marginTop: '14px' }}><h1 tabIndex={-1}>236 years of public records</h1><span>Every member since 1789, every bill since 1947, and who pays to lobby them.</span></div>{' '}
       <ZipPicker wrapClass="sec" />
       <BrowseParty data={data} />
@@ -236,6 +237,7 @@ export default function NextApp() {
   const data = useData();
   const [tab, setTab] = useState('home');
   const [stack, setStack] = useState<string[]>([]);
+  const [q, setQ] = useState('');
   const racesRows = useLoaded<{ data: Race }>('races?select=data&order=id');
   const races = useMemo(() => (racesRows ? racesRows.map((r) => r.data) : null), [racesRows]);
   const en = useMemo(() => (data ? enrich(data.members as Mem[]) : null), [data]);
@@ -250,7 +252,9 @@ export default function NextApp() {
         <Member key={m0.id} m0={m0} list={en.list} POOL={en.POOL} asOf={data?.asOfAll || null} races={races} onBack={() => setStack((s) => s.slice(0, -1))} />
       ) : (
         <div id="app" role="main" tabIndex={-1}>
-          {tab === 'search' ? <Search data={data} /> : <Home data={data} />}
+          {q.trim() ? (
+            <div className="wrap"><SearchBar withMenu={tab === 'search'} q={q} setQ={setQ} />{en && <Results q={q} list={en.list} />}</div>
+          ) : tab === 'search' ? <Search data={data} q={q} setQ={setQ} /> : <Home data={data} q={q} setQ={setQ} />}
         </div>
       )}
       <nav className="tabbar" aria-label="Main">

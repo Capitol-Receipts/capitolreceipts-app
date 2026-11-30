@@ -25,6 +25,7 @@ export function derive(r: Mem): Mem {
   m.title = m.chamber === 'Senate' ? 'Sen.' : m.delegate ? 'Del.' : 'Rep.';
   m.full = `${m.title} ${m.name}`;
   m.stateName = ST[m.state] || m.state;
+  m.where = m.chamber === 'Senate' ? m.stateName : m.district ? `${m.stateName} · District ${m.district}` : `${m.stateName} · At large`;
   m.pacShare = m.money && m.money.rec > 0 ? m.money.pac / m.money.rec : null;
   m.missed = m.elig && m.id !== SPEAKER ? 1 - m.present : null;
   m.breaks = m.unity != null && m.unityN >= 50 ? 1 - m.unity : null;
