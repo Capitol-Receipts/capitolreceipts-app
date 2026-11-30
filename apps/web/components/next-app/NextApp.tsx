@@ -117,19 +117,10 @@ function RadarTeaser({ feed }: { feed: Trade[] | null }) {
   );
 }
 
-function Home({ data }: { data: Data | null }) {
-  const racesRows = useLoaded<{ data: Race }>('races?select=data&order=id');
-  const races = useMemo(() => (racesRows ? racesRows.map((r) => r.data) : null), [racesRows]);
-  const feed = useLoaded<Trade>('trade_feed?select=first_seen,comm&or=(comm.not.is.null,hi.gte.250001)&order=first_seen.desc,tdate.desc');
-  const byId = useMemo(() => Object.fromEntries((data?.members || []).map((m) => [m.id, m])), [data]);
+function ZipPicker({ wrapClass }: { wrapClass: string }) {
   const [zip, setZip] = useState('');
   const [msg, setMsg] = useState('');
   useEffect(() => { setZip(store.get('zip', '')); }, []);
-  const parties = useMemo(() => {
-    const c: Record<string, number> = { D: 0, R: 0, I: 0 };
-    (data?.members || []).forEach((m) => { c[m.party] = (c[m.party] || 0) + 1; });
-    return c;
-  }, [data]);
   const states = Object.entries(ST).sort((a, b) => a[1].localeCompare(b[1]));
   const find = async () => {
     const v = zip.replace(/\D/g, '');
@@ -143,42 +134,37 @@ function Home({ data }: { data: Data | null }) {
     } catch { setMsg('Couldn’t reach the server. Check your connection and try again.'); }
   };
   return (
-    <div className="wrap home">
-      <div className="homehero bg-capfull">
-        <header className="brandbar hashamb">
-          <button className="hamb" aria-label="Open menu"><Icon n="hamb" /></button>
-          <div className="logo"><Icon n="logo" /><i className="logo-div" aria-hidden="true" />Capitol Receipts</div>
-          {data?.asOf && <span className="asof">Updated {fmtISO(data.asOf)}</span>}
-        </header>
-        <h1 className="hello">Who&apos;s in Congress, who pays them, and how they vote.</h1>
-        <button className="langbtn notr">Español</button>
-      </div>
-      <div className="shead">
-        <div className="sbar"><label className="sfield"><Icon n="search" /><input id="q" type="search" placeholder="Search people, bills, groups, committees" aria-label="Search" autoComplete="off" enterKeyHint="search" /></label></div>
-        <div className="scopes">{SCOPES.map(([k, l, ic]) => <button key={k} aria-pressed={k === 'All'}>{ic && <Icon n={ic} />}{l}</button>)}</div>
-      </div>
-      <section className="sec smzip">
-        <div className="pick">
-          <div><b>Who represents you?</b><span>Enter your ZIP code to see your two senators and your member of the House.</span></div>
-          <div className="ziprow">
-            <input id="zip" className="zipin" type="text" inputMode="numeric" maxLength={5} autoComplete="postal-code" placeholder="Your ZIP code" value={zip} onChange={(e) => setZip(e.target.value)} aria-label="ZIP code" />
-            <button className="zipgo" onClick={find}>Find</button>
-          </div>
-          <div id="zipmsg" className="zipmsg" role="status">{msg}</div>
-          <details className="orstate"><summary>Or pick your state instead</summary>
-            <select className="select" id="home" aria-label="Your state" defaultValue="" onChange={(e) => { store.set('home', e.target.value); store.set('zip', ''); store.set('dist', null); }}>
-              <option value="">Choose state</option>
-              {states.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-          </details>
+    <section className={wrapClass}>
+      <div className="pick">
+        <div><b>Who represents you?</b><span>Enter your ZIP code to see your two senators and your member of the House.</span></div>
+        <div className="ziprow">
+          <input id="zip" className="zipin" type="text" inputMode="numeric" maxLength={5} autoComplete="postal-code" placeholder="Your ZIP code" value={zip} onChange={(e) => setZip(e.target.value)} aria-label="ZIP code" />
+          <button className="zipgo" onClick={find}>Find</button>
         </div>
-      </section>
-      <RadarTeaser feed={feed} />
-      <ElectionsBlock races={races} byId={byId} />
+        <div id="zipmsg" className="zipmsg" role="status">{msg}</div>
+        <details className="orstate"><summary>Or pick your state instead</summary>
+          <select className="select" id="home" aria-label="Your state" defaultValue="" onChange={(e) => { store.set('home', e.target.value); store.set('zip', ''); store.set('dist', null); }}>
+            <option value="">Choose state</option>
+            {states.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </details>
+      </div>
+    </section>
+  );
+}
+
+function BrowseParty({ data }: { data: Data | null }) {
+  const parties = useMemo(() => {
+    const c: Record<string, number> = { D: 0, R: 0, I: 0 };
+    (data?.members || []).forEach((m) => { c[m.party] = (c[m.party] || 0) + 1; });
+    return c;
+  }, [data]);
+  return (
+    <>
       <section className="sec"><div className="sh"><h2>Browse</h2></div>
         <div className="bgrid">
           {BROWSE.map(([k, cls, ic, label, sub]) => (
-            <button key={k} className={'btile ' + cls}><span className="bti"><Icon n={ic} /></span><b>{label}</b><span>{data ? sub(data) : ' '}</span></button>
+            <button key={k} className={'btile ' + cls}><span className="bti"><Icon n={ic} /></span><b>{label}</b><span>{data ? sub(data) : '\u00a0'}</span></button>
           ))}
         </div>
       </section>
@@ -192,18 +178,71 @@ function Home({ data }: { data: Data | null }) {
       <section className="sec"><div className="sh"><h2>Try searching</h2></div>
         <div className="tries">{TRIES.map((t, i) => <button key={t}><Icon n={'try' + i} />{t}</button>)}</div>
       </section>
+    </>
+  );
+}
+
+function SearchBar({ withMenu }: { withMenu: boolean }) {
+  return (
+    <div className="shead">
+      <div className="sbar">
+        <label className="sfield"><Icon n="search" /><input id="q" type="search" placeholder="Search people, bills, groups, committees" aria-label="Search" autoComplete="off" enterKeyHint="search" /></label>
+        {withMenu && <button className="hamb" aria-label="Open menu"><Icon n="hamb" /></button>}
+      </div>
+      <div className="scopes">{SCOPES.map(([k, l, ic]) => <button key={k} aria-pressed={k === 'All'}>{ic && <Icon n={ic} />}{l}</button>)}</div>
+    </div>
+  );
+}
+
+function Home({ data }: { data: Data | null }) {
+  const racesRows = useLoaded<{ data: Race }>('races?select=data&order=id');
+  const races = useMemo(() => (racesRows ? racesRows.map((r) => r.data) : null), [racesRows]);
+  const feed = useLoaded<Trade>('trade_feed?select=first_seen,comm&or=(comm.not.is.null,hi.gte.250001)&order=first_seen.desc,tdate.desc');
+  const byId = useMemo(() => Object.fromEntries((data?.members || []).map((m) => [m.id, m])), [data]);
+  return (
+    <div className="wrap home">
+      <div className="homehero bg-capfull">
+        <header className="brandbar hashamb">
+          <button className="hamb" aria-label="Open menu"><Icon n="hamb" /></button>
+          <div className="logo"><Icon n="logo" /><i className="logo-div" aria-hidden="true" />Capitol Receipts</div>
+          {data?.asOf && <span className="asof">Updated {fmtISO(data.asOf)}</span>}
+        </header>
+        <h1 className="hello">Who&apos;s in Congress, who pays them, and how they vote.</h1>
+        <button className="langbtn notr">Español</button>
+      </div>
+      <SearchBar withMenu={false} />
+      <ZipPicker wrapClass="sec smzip" />
+      <RadarTeaser feed={feed} />
+      <ElectionsBlock races={races} byId={byId} />
+      <BrowseParty data={data} />
+    </div>
+  );
+}
+
+function Search({ data }: { data: Data | null }) {
+  return (
+    <div className="wrap">
+      <SearchBar withMenu />
+      <div className="lbanner bg-old" style={{ marginTop: '14px' }}><h1 tabIndex={-1}>236 years of public records</h1><span>Every member since 1789, every bill since 1947, and who pays to lobby them.</span></div>{' '}
+      <ZipPicker wrapClass="sec" />
+      <BrowseParty data={data} />
     </div>
   );
 }
 
 export default function NextApp() {
   const data = useData();
+  const [tab, setTab] = useState('home');
   return (
     <>
-      <div id="app" role="main" tabIndex={-1}><Home data={data} /></div>
+      <div id="app" role="main" tabIndex={-1}>
+        {tab === 'search' ? <Search data={data} /> : <Home data={data} />}
+      </div>
       <nav className="tabbar" aria-label="Main">
         <div className="in" id="tabbar">
-          {TABS.map(([k, l]) => <button key={k} aria-current={k === 'home' ? 'page' : 'false'}><Icon n={'tab_' + k} />{l}</button>)}
+          {TABS.map(([k, l]) => (
+            <button key={k} aria-current={k === tab ? 'page' : 'false'} onClick={() => { if (k === 'home' || k === 'search') { setTab(k); window.scrollTo(0, 0); } }}><Icon n={'tab_' + k} />{l}</button>
+          ))}
         </div>
       </nav>
       <div id="sheet" className="sheet" hidden><div className="panel" id="panel" role="dialog" aria-modal="true" /></div>
