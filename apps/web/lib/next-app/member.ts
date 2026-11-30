@@ -13,6 +13,7 @@ export const pct = (x: number | null | undefined, d = 0) => (x == null || isNaN(
 export const median = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 export const share = (arr: number[], v: number) => (arr.length ? arr.filter((x) => x < v).length / arr.length : 0);
 export const nth = (n: number) => n + (({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th');
+export const billName = (b: string) => { const k = billKey(b), x = k.match(/^([A-Z]+)(\d+)$/); if (!x) return b; return (({ HR: 'H.R.', S: 'S.', HJRES: 'H.J.Res.', SJRES: 'S.J.Res.', HCONRES: 'H.Con.Res.', SCONRES: 'S.Con.Res.', HRES: 'H.Res.', SRES: 'S.Res.' } as Record<string, string>)[x[1]] || x[1]) + ' ' + x[2]; };
 export const billKey = (b?: string) => (b || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const NOISE = /^(Other or not listed|Not employed|Retired|Other business|Politicians|Party committees)/;
 export const topIndustry = (m: Mem): [string, number] | undefined => (m.industries || []).filter((r: any[]) => !NOISE.test(r[0]))[0];
@@ -116,14 +117,16 @@ const lobbyData = () => lobbyCache || (lobbyCache = dbGet<{ key: string; value: 
   const g = (k: string) => rows.find((r) => r.key === k)?.value;
   return { passage: g('passage') || {}, bills: g('lobbied_bills') || {}, periods: g('lobby')?.periods || '' };
 }));
-export async function lobbiedVotes(m: Mem): Promise<{ n: number; b: string }[]> {
+export async function lobbiedVotes(m: Mem): Promise<{ n: number; b: string; c: string; r: any }[]> {
   const { passage, bills } = await lobbyData();
   const ids: string[] = passage[m.chamber] || [], pv: string = m.pv || '';
-  const voted = ids.filter((_, i) => pv[i] && pv[i] !== '.');
+  const voted = ids.map((id, i) => ({ id, c: pv[i] })).filter((x) => x.c && x.c !== '.');
   if (!voted.length) return [];
-  const rcs = await dbGet<{ id: string; data: { b: string } }[]>(`roll_calls?select=id,data&id=in.(${voted.join(',')})`);
-  const seen = new Set<string>(), out: { n: number; b: string }[] = [];
-  rcs.map((r) => ({ b: billKey(r.data.b) })).filter((r) => bills[r.b]).map((r) => ({ b: r.b, n: bills[r.b].n })).sort((a, b) => b.n - a.n)
+  const rcs = await dbGet<{ id: string; data: any }[]>(`roll_calls?select=id,data&id=in.(${voted.map((v) => v.id).join(',')})`);
+  const byRc = Object.fromEntries(rcs.map((r) => [r.id, r.data]));
+  const seen = new Set<string>(), out: { n: number; b: string; c: string; r: any }[] = [];
+  voted.map((v) => { const r = byRc[v.id]; const b = r ? billKey(r.b) : ''; return { b, c: v.c, r, n: bills[b]?.n || 0 }; })
+    .filter((x) => x.r && x.n).sort((a, b) => b.n - a.n || b.r.d.localeCompare(a.r.d))
     .forEach((x) => { if (!seen.has(x.b)) { seen.add(x.b); out.push(x); } });
   return out.slice(0, 8);
 }
