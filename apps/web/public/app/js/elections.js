@@ -23,9 +23,9 @@ const raceShort=r=>r.o==='S'?`${r.st} Senate${r.sp?' special':''}`:`${r.st}-${r.
 const pviText=p=>{if(!p)return '';const n=+(p.split('+')[1]||0);if(p[0]==='E'||!n)return 'Evenly split district';return `Leans ${p[0]==='R'?'Republican':'Democratic'} by ${n} pt${n===1?'':'s'}`};
 const pviNum=p=>!p||p[0]==='E'?0:+(p.split('+')[1]||0);
 /* results: r.res is set when a winner is marked (w name, p party, pc share, m margin, flip) */
-const PADJ={D:'Democratic',R:'Republican',L:'Libertarian',G:'Green',I:'Independent'};
+const RESADJ={D:'Democratic',R:'Republican',L:'Libertarian',G:'Green',I:'Independent'};
 const resShort=r=>{const x=r.res;if(!x)return '';return `${esc(lastName(x.w))} won`+(x.m!=null?` by ${x.m.toFixed(1).replace(/\.0$/,'')} pts`:'')};
-const resTag=r=>r.res?`<span class="rtag p-${['D','R'].includes(r.res.p)?r.res.p:'I'}">${r.res.flip?(PADJ[r.res.p]||'Party')+' gain':(PADJ[r.res.p]||'')+' hold'}</span>`:'';
+const resTag=r=>r.res?`<span class="rtag p-${['D','R'].includes(r.res.p)?r.res.p:'I'}">${r.res.flip?(RESADJ[r.res.p]||'Party')+' gain':(RESADJ[r.res.p]||'')+' hold'}</span>`:'';
 function splitOf(R){const t={D:0,R:0,O:0,n:0,flipD:0,flipR:0};R.forEach(r=>{if(!r.res){t.n++;return}const k=r.res.p==='D'||r.res.p==='R'?r.res.p:'O';t[k]++;if(r.res.flip){if(r.res.p==='D')t.flipD++;else if(r.res.p==='R')t.flipR++}});return t}
 function raceFor(m){
   if(!EL.races||!m)return null;
@@ -52,7 +52,7 @@ function raceRow(r,sub){
   const faces=lead.map(c=>candFace(c,40)).join('');
   const names=lead.map(c=>esc(lastName(c.n))).join(' <span class="rvs">vs</span> ');
   const line=sub||[raceName(r),pviText(r.pvi)].filter(Boolean).join(' · ');
-  return `<button class="row plain racerow" data-race="${r.id}"><span class="rfaces n${lead.length}">${faces}</span><span style="min-width:0"><span class="t">${names||'Candidates not set'}</span><span class="s">${esc(line)}</span></span>${r.res?`<span class="rval"><b class="p-${['D','R'].includes(r.res.p)?r.res.p:'I'}">${esc(lastName(r.res.w))}</b><small>${r.res.flip?(PADJ[r.res.p]||'')+' gain':'won'}</small></span>`:`<span class="rval"><b>${M(r.ot||0)}</b><small>outside money</small></span>`}${chev}</button>`;
+  return `<button class="row plain racerow" data-race="${r.id}"><span class="rfaces n${lead.length}">${faces}</span><span style="min-width:0"><span class="t">${names||'Candidates not set'}</span><span class="s">${esc(line)}</span></span>${r.res?`<span class="rval"><b class="p-${['D','R'].includes(r.res.p)?r.res.p:'I'}">${esc(lastName(r.res.w))}</b><small>${r.res.flip?(RESADJ[r.res.p]||'')+' gain':'won'}</small></span>`:`<span class="rval"><b>${M(r.ot||0)}</b><small>outside money</small></span>`}${chev}</button>`;
 }
 function featCard(r){
   const lead=leadPair(r);
@@ -172,7 +172,7 @@ function racePage(id){
   const sub=[r.o==='S'?'U.S. Senate':'U.S. House',pviText(r.pvi)].filter(Boolean).join(' · ');
   return `${pageHead(raceShort(r))}
   <div class="wrap racewrap" style="padding-top:calc(var(--navh) + 14px)">
-   <header class="rhead lbanner bg-capitol"><span class="rkick">${r.res?`${esc(lastName(r.res.w))} won${r.res.flip?' · '+(PADJ[r.res.p]||'')+' gain':''}`:after?'Nov 3, 2026':`Election Day · Nov 3, 2026 · ${daysToElection()} days`}</span><h1>${esc(raceName(r))}</h1><p>${esc(sub)}</p></header>
+   <header class="rhead lbanner bg-capitol"><span class="rkick">${r.res?`${esc(lastName(r.res.w))} won${r.res.flip?' · '+(RESADJ[r.res.p]||'')+' gain':''}`:after?'Nov 3, 2026':`Election Day · Nov 3, 2026 · ${daysToElection()} days`}</span><h1>${esc(raceName(r))}</h1><p>${esc(sub)}</p></header>
    <section class="matchup n${lead.length}">${lead.map(side).join(lead.length===2?'<span class="mvs">vs</span>':'')}</section>
    ${rest.length?`<div class="alsoran">Also on the ballot: ${rest.map(c=>`<span>${candDot(c)}${esc(c.n)}${c.pl?` <em>${esc(c.pl)}</em>`:''}</span>`).join('')}</div>`:''}
    <div class="rstrip"><div><b>${M(r.rt||0)}</b><span>raised by all candidates</span></div><div><b>${M(r.ot||0)}</b><span>outside spending</span></div><div><b>${r.res?esc(lastName(r.res.w)):after?'Not marked':'Nov 3'}</b><span>${r.res?(r.res.flip?'won, and the seat changed party':'won'+(r.res.m!=null?' by '+r.res.m.toFixed(1).replace(/\.0$/,'')+' points':'')):after?'no winner listed yet; still counting or in a runoff':'polls close; results here after'}</span></div></div>
