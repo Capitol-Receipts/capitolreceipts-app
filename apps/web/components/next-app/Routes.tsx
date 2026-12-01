@@ -1,3 +1,4 @@
+import { ProPage, RadarPage, PerfPage, MyStocksPage } from './Pro';
 import { ExecTradesPage, ExecTradesOne } from './Detail11';
 import { Shell } from './Detail9';
 import { PartyCompare } from './Results';
@@ -53,6 +54,10 @@ export default function DetailRoute({ top, list, onBack, races }: { top: string;
     case 'bills': return <BillsPage env={env} />;
     case 'compare': return <Shell title="Compare the parties" bg="bg-capfull" env={env} sub="Democrats and Republicans side by side, across everyone in Congress."><PartyCompare ms={list.filter((m) => m.chamber === 'Senate' || m.chamber === 'House')} title="Congress" /></Shell>;
     case 'xtr': return id === 'list' ? <ExecTradesPage env={env} /> : <ExecTradesOne slug={id} env={env} />;
+    case 'pro': return <ProPage env={env} />;
+    case 'radar': return <RadarPage env={env} />;
+    case 'perf': return <PerfPage env={env} />;
+    case 'mystocks': return <MyStocksPage env={env} />;
     case 'eth': return <EthicsPage id={id} env={env} />;
     default: return <NotFound onBack={onBack} />;
   }

@@ -29,7 +29,7 @@ export function AccountPage() {
             : <button className="row plain" style={{ gridTemplateColumns: '1fr auto' }} onClick={() => askSignIn('in')}><span>Sign in or create a free account</span><Chev /></button>}
         </div>
       </div>
-      <div className="sec"><div className="plan"><span style={{ opacity: .75, fontSize: 14 }}>Free plan</span><b>Capitol Receipts Pro · $5.99/mo</b><span style={{ opacity: .85, fontSize: 15 }}>Instant alerts for anyone you follow, full trade histories, and state lawmakers.</span><button onClick={() => (user ? null : askSignIn('up', 'Create an account to start your free trial.'))}>Start 14-day free trial</button></div></div>
+      <div className="sec"><div className="plan"><span style={{ opacity: .75, fontSize: 14 }}>Free plan</span><b>Capitol Receipts Pro · $5.99/mo</b><span style={{ opacity: .85, fontSize: 15 }}>Instant alerts for anyone you follow, full trade histories, and state lawmakers.</span><button data-xpro="pro">Start 14-day free trial</button></div></div>
       <div className="sec"><div className="sh"><h2>Notify me about</h2></div><div className="group">{rows.map(([k, l]) => <label key={k} className="row plain" style={{ gridTemplateColumns: '1fr auto' }}><span>{l}</span><input className="sw" type="checkbox" checked={sw[k]} onChange={(e) => setSw({ ...sw, [k]: e.target.checked })} /></label>)}</div></div>
       <div className="sec"><div className="cap">Capitol Receipts is nonpartisan. Every official is measured with the same formulas, using public records only. It is made by Squared Away Labs LLC and isn’t affiliated with or endorsed by any government agency, party or campaign.</div></div>
     </div>

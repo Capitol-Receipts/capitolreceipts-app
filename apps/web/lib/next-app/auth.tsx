@@ -4,14 +4,15 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { store } from './store';
 
 const SB = { url: 'https://hxgckcriehvrolwnabpd.supabase.co', key: 'sb_publishable_jiwF5q1sFMuaGXLKg6FKAQ_3rCjcZ1J' };
+export type Plan = { pro?: boolean; status?: string; trial_ends?: string; trial_used?: boolean; period_end?: string; billing?: boolean };
 export type AuthMode = 'in' | 'up' | 'reset';
 type Ctx = {
-  user: User | null; ready: boolean; following: string[]; home: string;
+  user: User | null; ready: boolean; plan: Plan | null; isPro: boolean; stocks: string[]; watch: (t: string) => void; unwatch: (t: string) => void; following: string[]; home: string;
   toggleFollow: (id: string) => void; isFollowing: (id: string) => boolean;
   askSignIn: (mode?: AuthMode, why?: string) => void; signOut: () => Promise<void>;
   client: SupabaseClient | null; sheet: { mode: AuthMode; why?: string } | null; closeSheet: () => void; setMode: (m: AuthMode) => void;
 };
-const C = createContext<Ctx>({ user: null, ready: false, following: [], home: '', toggleFollow: () => {}, isFollowing: () => false, askSignIn: () => {}, signOut: async () => {}, client: null, sheet: null, closeSheet: () => {}, setMode: () => {} });
+const C = createContext<Ctx>({ user: null, ready: false, plan: null, isPro: false, stocks: [], watch: () => {}, unwatch: () => {}, following: [], home: '', toggleFollow: () => {}, isFollowing: () => false, askSignIn: () => {}, signOut: async () => {}, client: null, sheet: null, closeSheet: () => {}, setMode: () => {} });
 export const useAuth = () => useContext(C);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -20,6 +21,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [following, setFollowing] = useState<string[]>([]);
   const [home, setHome] = useState('');
+  const [plan, setPlan] = useState<Plan | null>(null), [stocks, setStocks] = useState<string[]>([]);
   const [sheet, setSheet] = useState<Ctx['sheet']>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const stateRef = useRef({ following: [] as string[], home: '' });
@@ -30,10 +32,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setClient(c);
     const load = async (u: User | null) => {
       setUser(u);
-      if (!u) { setFollowing([]); setHome(''); return; }
-      const r = await c.from('user_prefs').select('zip,home,dist,following').eq('user_id', u.id).maybeSingle();
+      if (!u) { setFollowing([]); setHome(''); setPlan(null); setStocks([]); return; }
+      c.rpc('my_plan').then(({ data }) => setPlan((data as Plan) || null));
+      const r = await c.from('user_prefs').select('zip,home,dist,following,stocks').eq('user_id', u.id).maybeSingle();
       const local = store.get('following', [] as string[]);
       const merged = Array.from(new Set([...(r.data?.following || []), ...local]));
+      setStocks((r.data as any)?.stocks || []);
       setFollowing(merged); setHome(r.data?.home || store.get('home', ''));
       if (local.length) { store.set('following', []); c.from('user_prefs').upsert({ user_id: u.id, following: merged, home: r.data?.home || null, zip: r.data?.zip || null, dist: r.data?.dist || null, updated_at: new Date().toISOString() }).then(() => {}); }
     };
@@ -48,6 +52,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     timer.current = setTimeout(() => { client.from('user_prefs').upsert({ user_id: user.id, following: next, home: stateRef.current.home || null, updated_at: new Date().toISOString() }).then(() => {}); }, 400);
   }, [client, user]);
 
+  const saveStocks = useCallback((next: string[]) => { if (client && user) client.from('user_prefs').upsert({ user_id: user.id, stocks: next, updated_at: new Date().toISOString() }).then(() => {}); }, [client, user]);
+  const watch = useCallback((t: string) => { const T = t.trim().toUpperCase(); if (!T) return; setStocks((p) => { if (p.includes(T)) return p; const n = [...p, T]; saveStocks(n); return n; }); }, [saveStocks]);
+  const unwatch = useCallback((t: string) => setStocks((p) => { const n = p.filter((x) => x !== t); saveStocks(n); return n; }), [saveStocks]);
   const askSignIn = useCallback((mode: AuthMode = 'in', why?: string) => setSheet({ mode, why }), []);
   const toggleFollow = useCallback((id: string) => {
     if (!user) { setSheet({ mode: 'in', why: 'Sign in to follow people. You’ll see everyone you follow in one place, on any device.' }); return; }
@@ -55,9 +62,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setFollowing(next); save(next);
   }, [user, save]);
   const value = useMemo<Ctx>(() => ({
-    user, ready, following, home, toggleFollow, isFollowing: (id) => following.includes(id), askSignIn, client,
+    user, ready, plan, isPro: !!plan?.pro, stocks, watch, unwatch, following, home, toggleFollow, isFollowing: (id) => following.includes(id), askSignIn, client,
     signOut: async () => { await client?.auth.signOut(); setUser(null); setFollowing([]); },
     sheet, closeSheet: () => setSheet(null), setMode: (mode) => setSheet((s) => (s ? { ...s, mode } : s)),
-  }), [user, ready, following, home, toggleFollow, askSignIn, client, sheet]);
+  }), [user, ready, plan, stocks, watch, unwatch, following, home, toggleFollow, askSignIn, client, sheet]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }

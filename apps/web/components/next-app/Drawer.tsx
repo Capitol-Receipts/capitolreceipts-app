@@ -21,6 +21,7 @@ const GROUPS: [string, string, string, Item[]][] = [
   ['bills', 'doc', 'Bills & laws', [['bills:lobbied', 'Most-lobbied bills'], ['bills:new', 'New laws this Congress'], ['bills:laws', 'Every law since 1947'], ['bills:veto', 'Vetoed bills'], ['bills:search', 'Find a bill']]],
   ['apps', 'badge', 'Appointees', [['ncat:All', 'Everyone confirmed since 2025'], ['xtr', 'Their stock trades'], ['ncat:Cabinet', 'Cabinet'], ['ncat:Agency leaders', 'Agency leaders'], ['ncat:Judges', 'Judges'], ['ncat:Ambassadors', 'Ambassadors'], ['ncat:Prosecutors & marshals', 'Prosecutors & marshals']]],
   ['hist', 'clock', 'History', [['hist:members', 'Past members of Congress'], ['hist:apps', 'Past appointees'], ['hist:exec', 'Presidents & vice presidents'], ['hist:archive', 'From the archives']]],
+  ['pro', 'star', 'Pro', [['pro', 'Capitol Receipts Pro'], ['radar', 'Conflict radar'], ['perf', 'Stock picks vs the S&P 500'], ['mystocks', 'Your stocks in Congress']]],
   ['about', 'info', 'About', [['how', 'How we measure'], ['sources', 'Where the data comes from'], ['more', 'Account & settings']]],
 ];
 
