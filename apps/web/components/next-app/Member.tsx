@@ -171,8 +171,8 @@ export default function Member({ m0, list, POOL, asOf, races, onBack }: Props) {
         {career ? <CareerSection p={career} /> : <section className="sec"><div className="calm">Loading their full career history…</div></section>}
         </>}
         {(tab === 'overview' || tab === 'more') && <section className="sec"><div className="group">
-          <button className="row plain" style={{ gridTemplateColumns: '1fr auto' }}><span>{m.stateName}&apos;s whole delegation</span><Chev /></button>
-          {m.chamber === 'House' && !m.delegate && <button className="row plain" style={{ gridTemplateColumns: '1fr auto' }}><span>Everyone who has held {m.state}-{+m.district || 'AL'}</span><Chev /></button>}
+          <button className="row plain" data-state={m.state} style={{ gridTemplateColumns: '1fr auto' }}><span>{m.stateName}&apos;s whole delegation</span><Chev /></button>
+          {m.chamber === 'House' && !m.delegate && <button className="row plain" data-dist={`${m.state}-${+m.district! || 0}`} style={{ gridTemplateColumns: '1fr auto' }}><span>Everyone who has held {m.state}-{+m.district || 'AL'}</span><Chev /></button>}
         </div></section>}
         <div className="note"><span>{gloss('From public records: FEC, House and Senate disclosures, roll-call votes and lobbying reports. ')}</span><button className="link">How we measure</button> <button className="link inl">Report a mistake</button></div>
       </div>

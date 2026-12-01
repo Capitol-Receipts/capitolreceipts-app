@@ -252,12 +252,12 @@ export default function NextApp() {
   return (
     <div onClick={(e) => {
       const el = e.target as HTMLElement;
-      const t = el.closest('[data-p],[data-bk],[data-lob],[data-firm],[data-com],[data-eth],[data-hp],[data-ha],[data-n],[data-co],[data-pac],[data-billkey]') as HTMLElement | null;
+      const t = el.closest('[data-p],[data-bk],[data-lob],[data-firm],[data-com],[data-eth],[data-hp],[data-ha],[data-n],[data-co],[data-pac],[data-billkey],[data-state],[data-dist]') as HTMLElement | null;
       if (!t) return;
-      for (const k of ['p', 'bk', 'lob', 'firm', 'com', 'eth', 'hp', 'ha', 'n', 'co', 'pac', 'billkey']) if (t.dataset[k]) { open(k === 'p' ? t.dataset[k]! : `${k === 'bk' || k === 'billkey' ? 'bill' : k}:${t.dataset[k]}`); return; }
+      for (const k of ['p', 'bk', 'lob', 'firm', 'com', 'eth', 'hp', 'ha', 'n', 'co', 'pac', 'billkey', 'state', 'dist']) if (t.dataset[k]) { open(k === 'p' ? t.dataset[k]! : `${k === 'bk' || k === 'billkey' ? 'bill' : k}:${t.dataset[k]}`); return; }
     }}>
       {top && top.includes(':') && en ? (
-        <DetailRoute key={top} top={top} list={en.list} onBack={() => setStack((s) => s.slice(0, -1))} />
+        <DetailRoute key={top} top={top} races={races} list={en.list} onBack={() => setStack((s) => s.slice(0, -1))} />
       ) : m0 && en ? (
         <Member key={m0.id} m0={m0} list={en.list} POOL={en.POOL} asOf={data?.asOfAll || null} races={races} onBack={() => setStack((s) => s.slice(0, -1))} />
       ) : (

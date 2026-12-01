@@ -1,14 +1,16 @@
 import { useMemo } from 'react';
+import { Race } from '../../lib/next-app/elections';
 import { Mem } from '../../lib/next-app/member';
 import { CompanyPage, PacPage } from './Detail2';
+import { DistrictPage, StatePage } from './Detail4';
 import { AppPage, NomPage, PastPage } from './Detail3';
 import { BillPage, ClientPage, CommPage, EthicsPage, FirmPage, NotFound } from './Detail';
 
 /** Picks the screen for a "kind:id" entry on the navigation stack. */
-export default function DetailRoute({ top, list, onBack }: { top: string; list: Mem[]; onBack: () => void }) {
+export default function DetailRoute({ top, list, onBack, races }: { top: string; list: Mem[]; onBack: () => void; races?: Race[] | null }) {
   const byId = useMemo(() => Object.fromEntries(list.map((m) => [m.id, m])), [list]);
   const i = top.indexOf(':'), kind = top.slice(0, i), id = top.slice(i + 1);
-  const env = { list, byId, onBack };
+  const env = { list, byId, onBack, races };
   switch (kind) {
     case 'bill': return <BillPage k={id} env={env} />;
     case 'lob': return <ClientPage id={id} env={env} />;
@@ -19,6 +21,8 @@ export default function DetailRoute({ top, list, onBack }: { top: string; list: 
     case 'hp': return <PastPage id={id} env={env} />;
     case 'ha': return <AppPage id={id} env={env} />;
     case 'n': return <NomPage id={id} env={env} />;
+    case 'state': return <StatePage st={id} env={env} />;
+    case 'dist': return <DistrictPage k={id} env={env} />;
     case 'eth': return <EthicsPage id={id} env={env} />;
     default: return <NotFound onBack={onBack} />;
   }
