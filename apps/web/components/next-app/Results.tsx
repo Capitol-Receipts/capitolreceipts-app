@@ -35,7 +35,7 @@ const mark = (t: string, q: string): ReactNode => {
 };
 const Chev = () => <svg className="chev" viewBox="0 0 8 13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1.5 1.5 6.5 6.5 1.5 11.5" /></svg>;
 
-function PartyCompare({ ms, title }: { ms: Mem[]; title: string }) {
+export function PartyCompare({ ms, title }: { ms: Mem[]; title: string }) {
   const D = ms.filter((m) => m.party === 'D'), R = ms.filter((m) => m.party === 'R');
   if (D.length + R.length < 3 || !D.length || !R.length) return null;
   const avg = (a: Mem[], f: (m: Mem) => number | null | undefined) => { const v = a.map(f).filter((x): x is number => x != null && !isNaN(x)); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; };

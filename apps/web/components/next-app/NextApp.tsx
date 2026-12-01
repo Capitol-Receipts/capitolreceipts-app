@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Icon } from './Icon';
 import Member from './Member';
 import Results from './Results';
+import { Explore } from './Explore';
+import { createContext, useContext } from 'react';
+const ScopeCtx = createContext<{ scope: string; setScope: (s: string) => void }>({ scope: 'All', setScope: () => {} });
 import Rankings from './Rankings';
 import Stocks from './Stocks';
 import { Mem, enrich } from '../../lib/next-app/member';
@@ -170,7 +173,7 @@ function BrowseParty({ data }: { data: Data | null }) {
       <section className="sec"><div className="sh"><h2>Browse</h2></div>
         <div className="bgrid">
           {BROWSE.map(([k, cls, ic, label, sub]) => (
-            <button key={k} className={'btile ' + cls} {...(['bills', 'lobbying', 'committees', 'ethics'].includes(k) ? { 'data-go': k } : {})}><span className="bti"><Icon n={ic} /></span><b>{label}</b><span>{data ? sub(data) : '\u00a0'}</span></button>
+            <button key={k} className={'btile ' + cls} {...(['bills', 'lobbying', 'committees', 'ethics'].includes(k) ? { 'data-go': k } : ['Senate', 'House', 'Appointees'].includes(k) ? { 'data-f': k } : {})}><span className="bti"><Icon n={ic} /></span><b>{label}</b><span>{data ? sub(data) : '\u00a0'}</span></button>
           ))}
         </div>
       </section>
@@ -189,13 +192,14 @@ function BrowseParty({ data }: { data: Data | null }) {
 }
 
 function SearchBar({ withMenu, q = '', setQ }: { withMenu: boolean; q?: string; setQ?: (v: string) => void }) {
+  const { scope } = useContext(ScopeCtx);
   return (
     <div className="shead">
       <div className="sbar">
         <label className="sfield"><Icon n="search" /><input id="q" type="search" placeholder="Search people, bills, groups, committees" aria-label="Search" autoComplete="off" enterKeyHint="search" value={q} onChange={(e) => setQ?.(e.target.value)} />{q && <button className="sclear" aria-label="Clear search" onClick={() => setQ?.('')}>×</button>}</label>
         {withMenu && <button className="hamb" aria-label="Open menu"><Icon n="hamb" /></button>}
       </div>
-      <div className="scopes">{SCOPES.map(([k, l, ic]) => <button key={k} aria-pressed={k === 'All'}>{ic && <Icon n={ic} />}{l}</button>)}</div>
+      <div className="scopes">{SCOPES.map(([k, l, ic]) => <button key={k} data-f={k} aria-pressed={k === scope}>{ic && <Icon n={ic} />}{l}</button>)}</div>
     </div>
   );
 }
@@ -241,6 +245,8 @@ export default function NextApp() {
   const [tab, setTab] = useState('home');
   const [stack, setStack] = useState<string[]>([]);
   const [q, setQ] = useState('');
+  const [scope, setScopeS] = useState('All');
+  const setScope = (s: string) => { setScopeS(s); setQ(''); };
   const racesRows = useLoaded<{ data: Race }>('races?select=data&order=id');
   const races = useMemo(() => (racesRows ? racesRows.map((r) => r.data) : null), [racesRows]);
   const en = useMemo(() => (data ? enrich(data.members as Mem[]) : null), [data]);
@@ -250,8 +256,10 @@ export default function NextApp() {
   const top = stack[stack.length - 1];
   const m0 = en && top && !top.includes(':') ? en.list.find((m) => m.id === top) : null;
   return (
-    <div onClick={(e) => {
+    <ScopeCtx.Provider value={{ scope, setScope }}><div onClick={(e) => {
       const el = e.target as HTMLElement;
+      const sf = el.closest('[data-f]') as HTMLElement | null;
+      if (sf && ['All', 'Congress', 'Senate', 'House', 'Appointees'].includes(sf.dataset.f!)) { setStack([]); if (tab !== 'search') setTab('search'); setScope(sf.dataset.f!); window.scrollTo(0, 0); return; }
       const t = el.closest('[data-p],[data-bk],[data-lob],[data-firm],[data-com],[data-eth],[data-hp],[data-ha],[data-n],[data-co],[data-pac],[data-billkey],[data-state],[data-dist],[data-party-page],[data-race],[data-og],[data-stock],[data-ind],[data-caucus],[data-judge],[data-vote],[data-mvotes]') as HTMLElement | null;
       if (!t) { const g = el.closest('[data-go]') as HTMLElement | null; if (g && (g.dataset.go === 'elections' || g.dataset.go === 'ogroups' || g.dataset.go === 'industries' || g.dataset.go === 'caucuses' || g.dataset.go === 'judges' || g.dataset.go === 'lobbying' || g.dataset.go === 'ethics' || g.dataset.go === 'bills' || g.dataset.go === 'committees')) open(g.dataset.go + ':list'); return; }
       for (const k of ['p', 'bk', 'lob', 'firm', 'com', 'eth', 'hp', 'ha', 'n', 'co', 'pac', 'billkey', 'state', 'dist', 'partyPage', 'race', 'og', 'stock', 'ind', 'caucus', 'judge', 'vote', 'mvotes']) if (t.dataset[k]) { open(k === 'p' ? t.dataset[k]! : `${k === 'bk' || k === 'billkey' ? 'bill' : k === 'partyPage' ? 'party' : k}:${t.dataset[k]}`); return; }
@@ -262,7 +270,7 @@ export default function NextApp() {
         <Member key={m0.id} m0={m0} list={en.list} POOL={en.POOL} asOf={data?.asOfAll || null} races={races} onBack={() => setStack((s) => s.slice(0, -1))} />
       ) : (
         <div id="app" role="main" tabIndex={-1}>
-          {tab === 'stockstab' && !q.trim() ? (en ? <Stocks list={en.list} onBack={() => setTab('home')} /> : null) : tab === 'rankhub' && !q.trim() ? (en ? <Rankings list={en.list} onBack={() => setTab('home')} /> : null) : q.trim() ? (
+          {scope !== 'All' && (tab === 'search' || tab === 'home') && en ? <div className="wrap"><SearchBar withMenu q={q} setQ={setQ} /><Explore scope={scope} list={en.list} q={q} /></div> : tab === 'stockstab' && !q.trim() ? (en ? <Stocks list={en.list} onBack={() => setTab('home')} /> : null) : tab === 'rankhub' && !q.trim() ? (en ? <Rankings list={en.list} onBack={() => setTab('home')} /> : null) : q.trim() ? (
             <div className="wrap"><SearchBar withMenu={tab === 'search'} q={q} setQ={setQ} />{en && <Results q={q} list={en.list} />}</div>
           ) : tab === 'search' ? <Search data={data} q={q} setQ={setQ} /> : <Home data={data} q={q} setQ={setQ} />}
         </div>
@@ -270,11 +278,11 @@ export default function NextApp() {
       <nav className="tabbar" aria-label="Main">
         <div className="in" id="tabbar">
           {TABS.map(([k, l]) => (
-            <button key={k} aria-current={k === tab && !m0 ? 'page' : 'false'} onClick={() => { if (k === 'home' || k === 'search' || k === 'rankhub' || k === 'stockstab') { setStack([]); setTab(k); window.scrollTo(0, 0); } }}><Icon n={'tab_' + k} />{l}</button>
+            <button key={k} aria-current={k === tab && !m0 ? 'page' : 'false'} onClick={() => { if (k === 'home' || k === 'search' || k === 'rankhub' || k === 'stockstab') { setStack([]); setTab(k); if (k === 'home' || k === 'search') setScopeS('All'); window.scrollTo(0, 0); } }}><Icon n={'tab_' + k} />{l}</button>
           ))}
         </div>
       </nav>
       <div id="sheet" className="sheet" hidden><div className="panel" id="panel" role="dialog" aria-modal="true" /></div>
-    </div>
+    </div></ScopeCtx.Provider>
   );
 }
