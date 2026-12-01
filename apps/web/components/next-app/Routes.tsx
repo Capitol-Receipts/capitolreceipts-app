@@ -9,7 +9,7 @@ import { AppPage, NomPage, PastPage } from './Detail3';
 import { IndustriesPage, IndustryPage, StockPage } from './Detail6';
 import { CaucusPage, CaucusesPage, JudgePage, JudgesPage } from './Detail7';
 import { MemberVotesPage, VotePage } from './Detail8';
-import { CommitteesPage, LobbyingPage } from './Detail9';
+import { CommitteesPage, EthicsListPage, LobbyingPage } from './Detail9';
 import { BillPage, ClientPage, CommPage, EthicsPage, FirmPage, NotFound } from './Detail';
 
 /** Picks the screen for a "kind:id" entry on the navigation stack. */
@@ -45,6 +45,7 @@ export default function DetailRoute({ top, list, onBack, races }: { top: string;
     case 'mvotes': return <MemberVotesPage id={id} env={env} />;
     case 'lobbying': return <LobbyingPage env={env} />;
     case 'committees': return <CommitteesPage env={env} />;
+    case 'ethics': return <EthicsListPage env={env} />;
     case 'eth': return <EthicsPage id={id} env={env} />;
     default: return <NotFound onBack={onBack} />;
   }

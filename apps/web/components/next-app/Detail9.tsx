@@ -1,7 +1,11 @@
 // Lobbying and committees lists (ports of pages.js lobbyingScreen and committeesScreen).
 import { useState } from 'react';
 import { M, ord } from '../../lib/next-app/elections';
-import { Env, Loading, useHP } from './Detail';
+import { ETHC, Env, Loading, initialsFace, useHP } from './Detail';
+import { fmtISO } from '../../lib/next-app/format';
+import { PARTYNAME } from '../../lib/next-app/member';
+import { partyLine } from './Detail4';
+import { Face } from './Member';
 import { CAT } from './Member';
 import { Chev, HBars } from './MemberTabs';
 import { PNav } from './Rankings';
@@ -54,5 +58,47 @@ export function CommitteesPage({ env }: { env: Env }) {
     <div className="seg" role="group">{[['house', 'House'], ['senate', 'Senate'], ['joint', 'Joint']].map(([k, l]) => <button key={k} aria-pressed={k === mode} onClick={() => setMode(k)}>{l}</button>)}</div>
     <div className="sec"><div className="group">{list.map((c) => { const ch = c.mem.find((r: any[]) => /^Chair/.test(r[1])); const cm = ch && env.byId[ch[0]]; return <button key={c.id} className="row plain" data-com={c.id} style={{ gridTemplateColumns: '1fr auto auto' }}><span style={{ minWidth: 0 }}><span className="t">{c.short}</span><br /><span className="s">{c.mem.length} members{cm ? ` · Chair: ${cm.name}` : ''}</span></span><span /><Chev /></button>; })}</div>
       <div className="cap">Committees write and review bills before the full House or Senate votes. Members often oversee the industries that fund them.</div></div>
+  </Shell>;
+}
+
+export function EthicsListPage({ env }: { env: Env }) {
+  const { G, H } = useHP();
+  const [q, setQ] = useState(''), [est, setEst] = useState<string | null>(null), [lim, setLim] = useState(60);
+  if (!G) return <Loading what="ethics records" onBack={env.onBack} />;
+  const all: any[] = G.ethics;
+  const nameOf = (w: string) => (env.byId[w]?.name) || H?.HP[w]?.n || '';
+  const ql = q.toLowerCase();
+  const list = all.filter((e) => (!est || e.st === est) && (!ql || (e.t + ' ' + e.who.map(nameOf).join(' ')).toLowerCase().includes(ql)));
+  const yr = new Date().getFullYear();
+  const recent = all.filter((e) => e.d >= `${yr - 1}-01-01`);
+  const named = new Set<string>(); recent.forEach((e) => e.who.forEach((w: string) => named.add(w)));
+  const cur = [...named].map((w) => env.byId[w]).filter(Boolean);
+  const pc = { D: cur.filter((m) => m.party === 'D').length, R: cur.filter((m) => m.party === 'R').length };
+  const open = all.filter((e) => /review|investigation|Referred/.test(e.st)).length;
+  const byStatus: Record<string, number> = {}; all.forEach((e) => { byStatus[e.st] = (byStatus[e.st] || 0) + 1; });
+  const stOrder = Object.entries(byStatus).sort((a, b) => b[1] - a[1]);
+  const mx = stOrder[0] ? stOrder[0][1] : 1;
+  const tone = (st: string) => ETHC[st] === 'No' ? 'bad' : ETHC[st] === 'Yes' ? 'good' : ETHC[st] === 'off' ? 'neutral' : 'open';
+  const card = (e: any) => {
+    const m = e.who[0] && env.byId[e.who[0]]; const p = e.who[0] && (m || H?.HP[e.who[0]]);
+    const who = p ? (m ? m.name : p.n) : '';
+    const pl = m ? partyLine(m) : p && p.pc ? (PARTYNAME[p.pc] || '') + ' · former member' : '';
+    return <button key={e.id} className={'ecard t-' + tone(e.st)} data-eth={e.id}><span className="ectop"><span className="est">{e.st}</span><span className="ed">{fmtISO(e.d)}</span></span>
+      <span className="eh">{p ? (m ? <Face m={m} size={40} /> : initialsFace(p.initials, p.pc === 'N' ? 'nomf' : 'ring-' + p.pc, 40)) : <span className="face fb nomf" style={{ width: 40, height: 40, fontSize: 15 }}>§</span>}<span style={{ minWidth: 0 }}><b>{who || e.t}</b>{pl && <small>{pl}</small>}</span></span>
+      {who && e.t !== who && !/^Representative /.test(e.t) ? <span className="et">{e.t}</span> : null}
+      {e.body ? <span className="eb">{e.body.slice(0, 180)}{e.body.length > 180 ? '…' : ''}</span> : null}</button>;
+  };
+  const Dstat = ({ c, k, v, s }: { c: string; k: string; v: string; s: string }) => <div className={'dstat c-' + c}><span className="dic">{CAT[c].icon}</span><span className="dk">{k}</span><b className="dv">{v}</b><span className="ds">{s}</span></div>;
+  return <Shell title="Ethics reviews" bg="bg-court" env={env} sub="Every public statement from the House Committee on Ethics. A review is not a finding of wrongdoing.">
+    <div className="lt"><input className="search" id="eq" type="search" placeholder="Search a name or topic" value={q} onChange={(e) => { setQ(e.target.value); setLim(60); }} autoComplete="off" aria-label="Search a name or topic" /></div>
+    <section className="sec dash wide"><div className="bdgrid">
+      <Dstat c="ethics" k="Public statements" v={ord(all.length)} s={'since ' + (all.length ? all[all.length - 1].d.slice(0, 4) : '')} />
+      <Dstat c="votes" k={`Since Jan ${yr - 1}`} v={ord(recent.length)} s={`statements, naming ${named.size} people`} />
+      <Dstat c="influence" k="Still open" v={ord(open)} s="under review or investigation" />
+      {pc.D + pc.R > 0 && <div className="bsplit"><div className="boph"><b>Current members named since {yr - 1}</b><span>by party</span></div><div className="bopbar">{pc.D ? <span className="bseg p-D" style={{ flex: pc.D }}>{pc.D}</span> : null}{pc.R ? <span className="bseg p-R" style={{ flex: pc.R }}>{pc.R}</span> : null}</div><div className="bopk"><span><i className="p-D" />{pc.D} Democrats</span><span><i className="p-R" />{pc.R} Republicans</span></div></div>}
+    </div></section>
+    <section className="sec wide"><div className="sh"><h2>By outcome</h2>{est && <button onClick={() => { setEst(null); setLim(60); }}>Show all</button>}</div><div className="estat">{stOrder.map(([k, n]) => <button key={k} className={`estrow t-${tone(k)} ${est === k ? 'on' : ''}`} onClick={() => { setEst(k); setLim(60); }}><span>{k}</span><span className="eb2"><i style={{ width: (n / mx * 100).toFixed(1) + '%' }} /></span><b>{n}</b></button>)}</div></section>
+    <section className="sec wide"><div className="sh"><h2>{est || 'Latest statements'}</h2><span className="cap" style={{ padding: 0 }}>{ord(list.length)}</span></div><div className="ecards">{list.slice(0, lim).map(card)}{!list.length && <div className="empty">No matches.</div>}</div>
+      {list.length > lim && <button className="more" onClick={() => setLim(lim + 60)}>Show more</button>}<div className="cap">The Senate Ethics Committee rarely publishes statements, so these are House only.</div></section>
   </Shell>;
 }
