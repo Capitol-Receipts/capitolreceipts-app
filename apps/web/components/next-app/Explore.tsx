@@ -6,6 +6,7 @@ import { Mem, pct } from '../../lib/next-app/member';
 import { MemRow } from './Detail';
 import { Chev } from './MemberTabs';
 import { PartyCompare } from './Results';
+import { HistoryPage } from './History';
 
 type Spec<T> = [string, (x: T) => any, ((x: T) => any) | null, number];
 const MSORT: Record<string, Spec<Mem>> = {
@@ -48,6 +49,7 @@ export function Explore({ scope, list, q }: { scope: string; list: Mem[]; q: str
   const [noms, setNoms] = useState<any[] | null>(null);
   useEffect(() => { if (scope === 'Appointees') loadNoms().then(setNoms).catch(() => setNoms([])); }, [scope]);
   useEffect(() => setLim(60), [scope, q, party, ncat]);
+  if (scope === 'History') return <HistoryPage q={q} />;
   const ql = q.trim().toLowerCase();
   const hero = useMemo(() => {
     const n = list.length, sen = list.filter((m) => m.chamber === 'Senate').length, hou = n - sen;
