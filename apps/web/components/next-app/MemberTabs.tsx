@@ -4,12 +4,12 @@ import { fmtISO, fmtUS, MON, ST } from '../../lib/next-app/format';
 import { M, ord } from '../../lib/next-app/elections';
 import { Mem, PN, Pool, SPEAKER, billName, lobbiedVotes, median, pct } from '../../lib/next-app/member';
 
-const Chev = () => <svg className="chev" viewBox="0 0 8 13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1.5 1.5 6.5 6.5 1.5 11.5" /></svg>;
+export const Chev = () => <svg className="chev" viewBox="0 0 8 13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1.5 1.5 6.5 6.5 1.5 11.5" /></svg>;
 const SC = ['var(--fill)', 'var(--fill2)', 'var(--fill3)', 'var(--fill4)', 'var(--flag)', 'var(--soft)', 'var(--yes)', 'var(--no)'];
 const mlabel = (mo: string) => MON[+mo.slice(5) - 1][0];
 const rangeTxt = (lo?: number | null, hi?: number | null) => (lo == null ? '—' : hi ? `${M(lo)}–${M(hi)}` : `Over ${M(lo)}`);
-const Sec = ({ title, aside, children, cap }: { title: string; aside?: ReactNode; children: ReactNode; cap?: ReactNode }) => <div className="sec"><div className="sh"><h2>{title}</h2>{aside}</div>{children}{cap}</div>;
-const Cap = ({ children }: { children: ReactNode }) => <div className="cap">{children}</div>;
+export const Sec = ({ title, aside, children, cap }: { title: string; aside?: ReactNode; children: ReactNode; cap?: ReactNode }) => <div className="sec"><div className="sh"><h2>{title}</h2>{aside}</div>{children}{cap}</div>;
+export const Cap = ({ children }: { children: ReactNode }) => <div className="cap">{children}</div>;
 
 export function StackBar({ parts, total }: { parts: [string, number][]; total: number }) {
   const p = parts.filter((x) => x[1] > 0);

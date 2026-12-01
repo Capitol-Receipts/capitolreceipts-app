@@ -9,6 +9,7 @@ import { dbAll, dbGet } from '../../lib/next-app/db';
 import { ST, fmtISO } from '../../lib/next-app/format';
 import { store } from '../../lib/next-app/store';
 import { M, ord, Race, Cand, candImg, daysToElection, initials, lastName, leadPair, pc, raceName, pviText, resShort, resTagText, splitOf, toWatch } from '../../lib/next-app/elections';
+import DetailRoute from './Routes';
 
 /* React version of the app, built to look identical to the current one. It reuses the same CSS files and class names,
    so every screen is checked by putting it next to the live screen. Preview only: lives at /next. */
@@ -247,10 +248,17 @@ export default function NextApp() {
   // ?m=<bioguide id> opens a member directly (handy for checking one screen at a time)
   useEffect(() => { const q = new URLSearchParams(location.search).get('m'); if (q) setStack([q]); }, []);
   const top = stack[stack.length - 1];
-  const m0 = en && top ? en.list.find((m) => m.id === top) : null;
+  const m0 = en && top && !top.includes(':') ? en.list.find((m) => m.id === top) : null;
   return (
-    <div onClick={(e) => { const t = (e.target as HTMLElement).closest('[data-p]') as HTMLElement | null; if (t?.dataset.p) open(t.dataset.p); }}>
-      {m0 && en ? (
+    <div onClick={(e) => {
+      const el = e.target as HTMLElement;
+      const t = el.closest('[data-p],[data-bk],[data-lob],[data-firm],[data-com],[data-eth],[data-hp],[data-ha],[data-n],[data-co],[data-pac],[data-billkey]') as HTMLElement | null;
+      if (!t) return;
+      for (const k of ['p', 'bk', 'lob', 'firm', 'com', 'eth', 'hp', 'ha', 'n', 'co', 'pac', 'billkey']) if (t.dataset[k]) { open(k === 'p' ? t.dataset[k]! : `${k === 'bk' || k === 'billkey' ? 'bill' : k}:${t.dataset[k]}`); return; }
+    }}>
+      {top && top.includes(':') && en ? (
+        <DetailRoute key={top} top={top} list={en.list} onBack={() => setStack((s) => s.slice(0, -1))} />
+      ) : m0 && en ? (
         <Member key={m0.id} m0={m0} list={en.list} POOL={en.POOL} asOf={data?.asOfAll || null} races={races} onBack={() => setStack((s) => s.slice(0, -1))} />
       ) : (
         <div id="app" role="main" tabIndex={-1}>

@@ -36,7 +36,7 @@ function makeGloss() {
   };
 }
 
-function Glance({ label, val, sub, hot }: { label: string; val: string; sub: string; hot: boolean }) {
+export function Glance({ label, val, sub, hot }: { label: string; val: string; sub: string; hot: boolean }) {
   return <div className={'gl ' + (hot ? 'hot' : '')}><span className="gk">{label}</span><b>{val}</b><span className="gs">{sub}</span></div>;
 }
 

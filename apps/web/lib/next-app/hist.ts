@@ -54,3 +54,32 @@ export const loadPages = () => pp || (pp = (async () => {
   return { leaders: m.pages_leaders, mc: m.pages_mc, issue: m.pages_issue || {}, clients, firms, comm, ethics };
 })().catch((e) => { pp = null; throw e; }));
 export const loadNoms = () => np || (np = dbAll<{ data: any }>('nominations?select=data&order=ord').then((r) => r.map((x) => x.data)).catch((e) => { np = null; throw e; }));
+
+/** Light records carry the headline fields; the full detail loads when a page opens (port of db.js ensureFull). */
+const pendingFull: Record<string, Promise<boolean>> = {};
+export function ensureFull(kind: 'people' | 'careers' | 'appointees' | 'bills' | 'pacs' | 'lobby_clients', id: string, target: any): Promise<boolean> {
+  if (!target || target._full) return Promise.resolve(true);
+  const k = kind + ':' + id;
+  if (k in pendingFull) return pendingFull[k];
+  const col = kind === 'bills' ? 'key' : 'id';
+  return (pendingFull[k] = dbGet<{ detail: any }[]>(`${kind}?${col}=eq.${encodeURIComponent(id)}&select=detail`).then((rows) => {
+    const d = rows[0]?.detail;
+    if (d) {
+      if (kind === 'bills') Object.entries(d).forEach(([i, v]) => { target[+i] = v; });
+      else Object.assign(target, d);
+      if (kind === 'people' || kind === 'careers') prepPerson(target, kind === 'careers');
+      if (kind === 'appointees') prepApp(target);
+    }
+    target._full = true; delete pendingFull[k]; return true;
+  }).catch(() => { delete pendingFull[k]; return false; }));
+}
+
+export type CoRow = { id: string; name: string; score: number; tickers: string[] | null; lob?: string; pac?: string; lobS?: string; pacT?: string; trN?: string };
+let cop: Promise<{ rows: CoRow[]; byLob: Record<string, string>; byPac: Record<string, string>; byTick: Record<string, string> }> | null = null;
+export const loadCompanies = () => cop || (cop = dbAll<CoRow>('companies?select=id,name,score,tickers,data->>lob,data->>pac,data->>lobS,data->>pacT,data->>trN&order=score.desc').then((rows) => {
+  const byLob: Record<string, string> = {}, byPac: Record<string, string> = {}, byTick: Record<string, string> = {};
+  rows.forEach((r) => { if (r.lob) byLob[r.lob] = r.id; if (r.pac) byPac[r.pac] = r.id; (r.tickers || []).forEach((t) => { if (!byTick[t]) byTick[t] = r.id; }); });
+  return { rows, byLob, byPac, byTick };
+}).catch((e) => { cop = null; throw e; }));
+const cfull: Record<string, Promise<any>> = {};
+export const loadCompany = (id: string) => cfull[id] || (cfull[id] = dbGet<{ data: any }[]>('companies?select=data&id=eq.' + encodeURIComponent(id)).then((r) => r[0]?.data || null));

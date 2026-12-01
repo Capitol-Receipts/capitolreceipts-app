@@ -113,7 +113,7 @@ export function prepCareer(light: Mem, detail?: Mem | null): Mem {
 
 /* ---- bills a member voted on that groups lobbied (core.js lobbiedVotes), from the same tables ---- */
 let lobbyCache: Promise<{ passage: Record<string, string[]>; bills: Record<string, { n: number }>; periods: string }> | null = null;
-const lobbyData = () => lobbyCache || (lobbyCache = dbGet<{ key: string; value: any }[]>('app_meta?select=key,value&key=in.(passage,lobbied_bills,lobby)').then((rows) => {
+export const lobbyData = () => lobbyCache || (lobbyCache = dbGet<{ key: string; value: any }[]>('app_meta?select=key,value&key=in.(passage,lobbied_bills,lobby)').then((rows) => {
   const g = (k: string) => rows.find((r) => r.key === k)?.value;
   return { passage: g('passage') || {}, bills: g('lobbied_bills') || {}, periods: g('lobby')?.periods || '' };
 }));
