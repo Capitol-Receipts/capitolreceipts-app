@@ -252,9 +252,9 @@ export default function NextApp() {
   return (
     <div onClick={(e) => {
       const el = e.target as HTMLElement;
-      const t = el.closest('[data-p],[data-bk],[data-lob],[data-firm],[data-com],[data-eth],[data-hp],[data-ha],[data-n],[data-co],[data-pac],[data-billkey],[data-state],[data-dist]') as HTMLElement | null;
+      const t = el.closest('[data-p],[data-bk],[data-lob],[data-firm],[data-com],[data-eth],[data-hp],[data-ha],[data-n],[data-co],[data-pac],[data-billkey],[data-state],[data-dist],[data-party-page]') as HTMLElement | null;
       if (!t) return;
-      for (const k of ['p', 'bk', 'lob', 'firm', 'com', 'eth', 'hp', 'ha', 'n', 'co', 'pac', 'billkey', 'state', 'dist']) if (t.dataset[k]) { open(k === 'p' ? t.dataset[k]! : `${k === 'bk' || k === 'billkey' ? 'bill' : k}:${t.dataset[k]}`); return; }
+      for (const k of ['p', 'bk', 'lob', 'firm', 'com', 'eth', 'hp', 'ha', 'n', 'co', 'pac', 'billkey', 'state', 'dist', 'partyPage']) if (t.dataset[k]) { open(k === 'p' ? t.dataset[k]! : `${k === 'bk' || k === 'billkey' ? 'bill' : k === 'partyPage' ? 'party' : k}:${t.dataset[k]}`); return; }
     }}>
       {top && top.includes(':') && en ? (
         <DetailRoute key={top} top={top} races={races} list={en.list} onBack={() => setStack((s) => s.slice(0, -1))} />

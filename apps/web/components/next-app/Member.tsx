@@ -40,7 +40,7 @@ export function Glance({ label, val, sub, hot }: { label: string; val: string; s
   return <div className={'gl ' + (hot ? 'hot' : '')}><span className="gk">{label}</span><b>{val}</b><span className="gs">{sub}</span></div>;
 }
 
-function Topic({ cat, title, summary, children, asof, topic }: { cat: string; title: string; summary: ReactNode; children?: ReactNode; asof?: string; topic: string }) {
+export function Topic({ cat, title, summary, children, asof, topic }: { cat: string; title: string; summary: ReactNode; children?: ReactNode; asof?: string; topic: string }) {
   return (
     <button className={'topic c-' + cat} data-topic={topic}>
       <div className="th"><span className="ti">{CAT[cat].icon}</span><span className="tt">{title}</span><span className="tm">Details <Chev /></span></div>

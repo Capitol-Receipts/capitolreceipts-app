@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Race } from '../../lib/next-app/elections';
 import { Mem } from '../../lib/next-app/member';
 import { CompanyPage, PacPage } from './Detail2';
+import { PartyPage } from './Detail5';
 import { DistrictPage, StatePage } from './Detail4';
 import { AppPage, NomPage, PastPage } from './Detail3';
 import { BillPage, ClientPage, CommPage, EthicsPage, FirmPage, NotFound } from './Detail';
@@ -23,6 +24,7 @@ export default function DetailRoute({ top, list, onBack, races }: { top: string;
     case 'n': return <NomPage id={id} env={env} />;
     case 'state': return <StatePage st={id} env={env} />;
     case 'dist': return <DistrictPage k={id} env={env} />;
+    case 'party': return <PartyPage p={id} env={env} />;
     case 'eth': return <EthicsPage id={id} env={env} />;
     default: return <NotFound onBack={onBack} />;
   }
