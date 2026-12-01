@@ -93,6 +93,54 @@ begin
 end $$;
 reset role;
 
+
+grant select on rls_expect to anon, authenticated;
+-- 5b. every table, one by one: what a signed-out visitor and a signed-in person can really do through the API roles
+set local role anon;
+do $$
+declare r record; n bigint; bad text := '';
+begin
+  for r in select t, kind from rls_expect order by t loop
+    -- reads
+    begin
+      execute format('select count(*) from (select 1 from public.%I limit 1) s', r.t) into n;
+      if r.kind in ('own','own_read','insert_only','server') and n > 0 then bad := bad || format(E'\n  anon can read %s', r.t); end if;
+    exception when insufficient_privilege then
+      if r.kind = 'public' then bad := bad || format(E'\n  anon cannot read public table %s', r.t); end if;
+    end;
+    -- writes: a delete must never touch a row (policy hides it, or the grant is missing)
+    begin
+      execute format('with d as (delete from public.%I returning 1) select count(*) from d', r.t) into n;
+      if n > 0 then bad := bad || format(E'\n  anon deleted %s row(s) of %s', n, r.t); end if;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+  if bad <> '' then raise exception 'per-table anon check failed:%', bad; end if;
+end $$;
+reset role;
+
+set local role authenticated;
+do $$
+declare r record; n bigint; bad text := '';
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', gen_random_uuid(), 'role', 'authenticated')::text, true);
+  for r in select t, kind from rls_expect order by t loop
+    begin
+      execute format('select count(*) from public.%I', r.t) into n;
+      if r.kind in ('own','own_read','insert_only','server') and n > 0 then bad := bad || format(E'\n  a new account can read %s row(s) of %s', n, r.t); end if;
+    exception when insufficient_privilege then
+      if r.kind = 'public' then bad := bad || format(E'\n  signed-in people cannot read public table %s', r.t); end if;
+    end;
+    begin
+      execute format('with d as (delete from public.%I returning 1) select count(*) from d', r.t) into n;
+      if n > 0 then bad := bad || format(E'\n  a new account deleted %s row(s) of %s', n, r.t); end if;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+  if bad <> '' then raise exception 'per-table signed-in check failed:%', bad; end if;
+end $$;
+reset role;
+
 -- 6. two different signed-in people only ever see their own rows
 create temp table rls_people on commit drop as
   select (select user_id from public.user_prefs order by updated_at desc limit 1) a,
