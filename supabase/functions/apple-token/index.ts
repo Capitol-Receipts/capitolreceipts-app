@@ -2,6 +2,7 @@
 // We trade it with Apple for a refresh token and keep it (apple_tokens), so "Delete my account" can revoke the
 // Apple sign-in as App Store rule 5.1.1(v) asks. Needs APPLE_TEAM_ID, APPLE_SIWA_KEY_ID and APPLE_SIWA_KEY (the .p8
 // text of a key with Sign in with Apple enabled). Until they're set it answers {stored:false} and sign-in still works.
+import { parseBody, appleTokenBody } from "../_shared/schemas.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -31,9 +32,10 @@ Deno.serve(async (req) => {
   const db = createClient(URL_, SERVICE, { auth: { persistSession: false } });
   const { data: { user } } = await db.auth.getUser(token);
   if (!user) return json({ error: "sign_in" }, 401);
-  const { code, client_id } = await req.json().catch(() => ({}));
-  const cid = CLIENTS.includes(client_id) ? client_id : CLIENTS[0];
-  if (!code || typeof code !== "string") return json({ error: "no_code" }, 400);
+  const parsed = await parseBody(req, appleTokenBody);
+  if (!parsed.ok) return json({ error: "no_code", issues: parsed.issues }, 400);
+  const { code, client_id } = parsed.data;
+  const cid = CLIENTS.includes(client_id as string) ? (client_id as string) : CLIENTS[0];
   if (!TEAM || !KID || !KEY) return json({ stored: false, note: "not_configured" });
   const r = await fetch("https://appleid.apple.com/auth/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ client_id: cid, client_secret: await appleClientSecret(cid), code, grant_type: "authorization_code" }) });

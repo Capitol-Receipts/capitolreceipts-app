@@ -3,6 +3,7 @@
 // sender, and sends the sender a short confirmation. Replies are sent from the admin portal (admin function).
 // Spam limits: hidden honeypot field, length checks, at most 5 requests an hour per connection and per email address.
 // Needs RESEND_API_KEY. SUPPORT_INBOX optional (defaults to admin@squaredawaylabs.com).
+import { parseBody, supportBody } from "../_shared/schemas.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -45,8 +46,9 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: h });
   const out = (body: unknown, status = 200) => Response.json(body, { status, headers: h });
   if (req.method !== "POST") return out({ error: "Use POST" }, 405);
-  const b = await req.json().catch(() => null);
-  if (!b || typeof b !== "object") return out({ error: "Send the form as JSON." }, 400);
+  const parsed = await parseBody(req, supportBody);
+  if (!parsed.ok) return out({ error: "Send the form as JSON, with an email and a message." }, 400);
+  const b = parsed.data as Record<string, any>;
   // bots fill every field; people never see this one
   if (clean(b.website, 200)) return out({ ok: true });
 

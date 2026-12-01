@@ -4,6 +4,7 @@
 // they watch, bills they watch, and the conflict radar (trades tied to a member's own committees, and trades over $250K).
 // The data update runs several times a weekday and calls this after each run; Pro users get at most one email per run.
 // {"mode":"briefing"} sends the weekly Pro briefing instead (Fridays, from .github/workflows/weekly-briefing.yml).
+import { parseBody, sendAlertsBody } from "../_shared/schemas.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -204,7 +205,9 @@ async function briefing(db: any, dry: boolean) {
 
 Deno.serve(async (req) => {
   if (!(await authorized(req))) return new Response("Unauthorized", { status: 401 });
-  const body = await req.json().catch(() => ({}));
+  const parsed = await parseBody(req, sendAlertsBody);
+  if (!parsed.ok) return Response.json({ error: "bad_request", issues: parsed.issues }, { status: 400 });
+  const body = parsed.data as Record<string, any>;
   const dry = !!body.dry;
   if (!RESEND && !dry) return Response.json({ sent: 0, note: "RESEND_API_KEY not set" });
   const db = createClient(URL_, SERVICE, { auth: { persistSession: false } });

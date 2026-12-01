@@ -2,6 +2,7 @@
 // saved reps and follows, alert settings and history, push devices, the Pro record and the login itself.
 // A web (Stripe) subscription is canceled first so nobody is charged again. An App Store subscription can only be
 // canceled by the person in their iPhone settings, so the reply says so and the app shows how.
+import { parseBody, accountBody } from "../_shared/schemas.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -34,8 +35,8 @@ Deno.serve(async (req) => {
   const db = createClient(URL_, SERVICE, { auth: { persistSession: false } });
   const { data: { user } } = await db.auth.getUser(token);
   if (!user) return json({ error: "sign_in" }, 401);
-  const body = await req.json().catch(() => ({}));
-  if (body.action !== "delete") return json({ error: "unknown_action" }, 400);
+  const parsed = await parseBody(req, accountBody);
+  if (!parsed.ok) return json({ error: "unknown_action", issues: parsed.issues }, 400);
 
   const { data: sub } = await db.from("subscriptions").select("source,stripe_sub,stripe_customer,status").eq("user_id", user.id).maybeSingle();
   // cancel every Stripe subscription that could still charge this person, whatever our record says, so a deleted

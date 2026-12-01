@@ -1,5 +1,6 @@
 // Pro billing for the signed-in user: open Stripe Checkout (subscribe) or the Stripe customer portal (manage/cancel).
 // Needs STRIPE_SECRET_KEY. Until it is set it answers {error:"not_configured"}.
+import { parseBody, billingBody } from "../_shared/schemas.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -64,7 +65,9 @@ Deno.serve(async (req) => {
   const { data: { user } } = await db.auth.getUser(token);
   if (!user) return json({ error: "sign_in" }, 401);
 
-  const body = await req.json().catch(() => ({}));
+  const parsed = await parseBody(req, billingBody);
+  if (!parsed.ok) return json({ error: "bad_request", issues: parsed.issues }, 400);
+  const body = parsed.data as Record<string, any>;
   const back = typeof body.back === "string" && ORIGINS.some((o) => body.back.startsWith(o)) ? body.back : ORIGINS[0] + "/?go=pro";
   const { data: sub } = await db.from("subscriptions").select("stripe_customer,status").eq("user_id", user.id).maybeSingle();
 

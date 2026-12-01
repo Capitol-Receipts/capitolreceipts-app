@@ -15,5 +15,6 @@
   "packageManager": "pnpm@10.18.0",
   "devDependencies": {
     "turbo": "2.5.8"
-  }
+  },
+  "workspaces": ["apps/web", "apps/site", "packages/*"]
 }
