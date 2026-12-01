@@ -1,1 +1,36 @@
-{ "functions": { "pages/api/og.js": { "memory": 1024 } } }
+{
+ "functions": {
+  "pages/api/og.js": {
+   "memory": 1024
+  },
+  "pages/api/cron/[job].js": {
+   "maxDuration": 300
+  }
+ },
+ "crons": [
+  {
+   "path": "/api/cron/uptime",
+   "schedule": "*/5 * * * *"
+  },
+  {
+   "path": "/api/cron/uptime-backup",
+   "schedule": "7,37 * * * *"
+  },
+  {
+   "path": "/api/cron/function-alerts",
+   "schedule": "7,37 * * * *"
+  },
+  {
+   "path": "/api/cron/daily-metrics",
+   "schedule": "30 1 * * *"
+  },
+  {
+   "path": "/api/cron/weekly-briefing",
+   "schedule": "30 20 * * 5"
+  },
+  {
+   "path": "/api/cron/sitemap-warm",
+   "schedule": "7 6,18 * * *"
+  }
+ ]
+}
