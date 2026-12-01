@@ -162,7 +162,7 @@ export default function Member({ m0, list, POOL, asOf, races, onBack }: Props) {
             <div className="meter"><span className="mf" style={{ width: (m.present * 100).toFixed(1) + '%' }} /><span className="mt" style={{ left: (1 - typMiss) * 100 + '%' }} /></div>
             <div className="sparkl"><span>Attendance</span><span>Line = typical member</span></div>
           </Topic> : null}
-          {m.elig ? <button className="row plain allvotes" style={{ gridTemplateColumns: '1fr auto' }}><span><span className="t">Every vote they cast this Congress</span></span><Chev /></button> : null}
+          {m.elig ? <button className="row plain allvotes" data-mvotes={m.id} style={{ gridTemplateColumns: '1fr auto' }}><span><span className="t">Every vote they cast this Congress</span></span><Chev /></button> : null}
           <Topic cat="influence" title="Lobbying & ethics" topic="influence" asof={periods ? `Lobbying reports ${periods}` : undefined}
             summary={<>{rev.length ? <><b>{rev.length}</b> former staffer{rev.length > 1 ? 's are' : ' is'} now a lobbyist.</> : 'No former staff registered as lobbyists.'}{m.ethN ? <> <b className="hl">{m.ethN}</b> Ethics Committee statement{m.ethN > 1 ? 's' : ''}.</> : null}{lobTop ? <> Voted on bills lobbied by up to <b>{ord(lobTop)}</b> groups.</> : null}</>}>
             {rev.length ? <div className="names">{rev.slice(0, 3).map((r, i) => <span key={i}>{r[0]} <em>→ {r[3][0] || r[2] || ''}</em></span>)}</div> : null}

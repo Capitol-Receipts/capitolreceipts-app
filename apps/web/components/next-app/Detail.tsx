@@ -157,7 +157,7 @@ export function CommPage({ id, env }: { id: string; env: Env }) {
 
 const VW: Record<string, string> = { Y: 'Yes', N: 'No', P: 'Present', '.': 'Didn’t vote' };
 const cvCache: Record<string, Promise<any>> = {};
-const loadCV = (id: string) => cvCache[id] || (cvCache[id] = dbGet<{ data: any }[]>('congress_votes?select=data&id=eq.' + id).then((r) => r[0]?.data || 'missing').catch(() => 'error'));
+export const loadCV = (id: string) => cvCache[id] || (cvCache[id] = dbGet<{ data: any }[]>('congress_votes?select=data&id=eq.' + id).then((r) => r[0]?.data || 'missing').catch(() => 'error'));
 /** "How your reps voted" + "Every recorded vote on this bill" (friendly.js / votes.js). */
 function RepVotes({ k, env }: { k: string; env: Env }) {
   const [c, type, num] = k.split('-'); const code = (type + num).toUpperCase();
