@@ -11,7 +11,7 @@ import { Chev, HBars } from './MemberTabs';
 import { PNav } from './Rankings';
 import { pct } from '../../lib/next-app/member';
 
-const Shell = ({ title, bg, sub, env, children }: { title: string; bg: string; sub?: string; env: Env; children: React.ReactNode }) => <>
+export const Shell = ({ title, bg, sub, env, children }: { title: string; bg: string; sub?: string; env: Env; children: React.ReactNode }) => <>
   <PNav title={title} onBack={env.onBack} />
   <div className="wrap" style={{ paddingTop: 'calc(var(--navh) + 8px)' }}><div className="lt" style={{ paddingTop: 4 }}><div className={'lbanner ' + bg}><h1>{title}</h1>{sub && <span>{sub}</span>}</div>{null}</div>{children}</div></>;
 

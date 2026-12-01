@@ -13,6 +13,8 @@ import { ST, fmtISO } from '../../lib/next-app/format';
 import { store } from '../../lib/next-app/store';
 import { M, ord, Race, Cand, candImg, daysToElection, initials, lastName, leadPair, pc, raceName, pviText, resShort, resTagText, splitOf, toWatch } from '../../lib/next-app/elections';
 import DetailRoute from './Routes';
+import { Drawer } from './Drawer';
+import { NAVINIT } from './navinit';
 
 /* React version of the app, built to look identical to the current one. It reuses the same CSS files and class names,
    so every screen is checked by putting it next to the live screen. Preview only: lives at /next. */
@@ -197,7 +199,7 @@ function SearchBar({ withMenu, q = '', setQ }: { withMenu: boolean; q?: string; 
     <div className="shead">
       <div className="sbar">
         <label className="sfield"><Icon n="search" /><input id="q" type="search" placeholder="Search people, bills, groups, committees" aria-label="Search" autoComplete="off" enterKeyHint="search" value={q} onChange={(e) => setQ?.(e.target.value)} />{q && <button className="sclear" aria-label="Clear search" onClick={() => setQ?.('')}>×</button>}</label>
-        {withMenu && <button className="hamb" aria-label="Open menu"><Icon n="hamb" /></button>}
+        {withMenu && <button className="hamb" aria-label="Open menu" data-menu><Icon n="hamb" /></button>}
       </div>
       <div className="scopes">{SCOPES.map(([k, l, ic]) => <button key={k} data-f={k} aria-pressed={k === scope}>{ic && <Icon n={ic} />}{l}</button>)}</div>
     </div>
@@ -213,7 +215,7 @@ function Home({ data, q, setQ }: { data: Data | null; q: string; setQ: (v: strin
     <div className="wrap home">
       <div className="homehero bg-capfull">
         <header className="brandbar hashamb">
-          <button className="hamb" aria-label="Open menu"><Icon n="hamb" /></button>
+          <button className="hamb" aria-label="Open menu" data-menu><Icon n="hamb" /></button>
           <div className="logo"><Icon n="logo" /><i className="logo-div" aria-hidden="true" />Capitol Receipts</div>
           {data?.asOf && <span className="asof">Updated {fmtISO(data.asOf)}</span>}
         </header>
@@ -246,6 +248,7 @@ export default function NextApp() {
   const [stack, setStack] = useState<string[]>([]);
   const [q, setQ] = useState('');
   const [scope, setScopeS] = useState('All');
+  const [menu, setMenu] = useState(false), [navKey, setNavKey] = useState(0);
   const setScope = (s: string) => { setScopeS(s); setQ(''); };
   const racesRows = useLoaded<{ data: Race }>('races?select=data&order=id');
   const races = useMemo(() => (racesRows ? racesRows.map((r) => r.data) : null), [racesRows]);
@@ -253,11 +256,27 @@ export default function NextApp() {
   const open = (id: string) => { setStack((s) => [...s, id]); window.scrollTo(0, 0); };
   // ?m=<bioguide id> opens a member directly (handy for checking one screen at a time)
   useEffect(() => { const q = new URLSearchParams(location.search).get('m'); if (q) setStack([q]); }, []);
+  const navGo = (g: string) => {
+    setMenu(false);
+    const i = g.indexOf(':'); const k = i < 0 ? g : g.slice(0, i), v = i < 0 ? '' : g.slice(i + 1);
+    for (const x of Object.keys(NAVINIT)) delete (NAVINIT as Record<string, string | undefined>)[x];
+    const toSearch = (sc: string) => { setStack([]); setTab('search'); setQ(''); setScopeS(sc); setNavKey((n) => n + 1); window.scrollTo(0, 0); };
+    if (k === 'home' || k === 'following' || k === 'more') { setStack([]); setTab('home'); setScopeS('All'); setQ(''); window.scrollTo(0, 0); }
+    else if (k === 'search') { setStack([]); setTab('search'); setScopeS('All'); setQ(''); window.scrollTo(0, 0); setTimeout(() => document.getElementById('q')?.focus(), 50); }
+    else if (k === 'f') toSearch(v);
+    else if (k === 'rank') { NAVINIT.msort = v; toSearch('Congress'); }
+    else if (k === 'ncat') { NAVINIT.ncat = v; toSearch('Appointees'); }
+    else if (k === 'hist') { NAVINIT.hk = v === 'archive' ? 'members' : v; toSearch('History'); }
+    else if (k === 'party') { setTab('search'); setScopeS('All'); setQ(''); setStack(['party:' + v]); window.scrollTo(0, 0); }
+    else if (k === 'compare') { setTab('search'); setScopeS('All'); setQ(''); setStack(['compare:list']); window.scrollTo(0, 0); }
+    else if (k === 'bills') { NAVINIT.bmode = v === 'search' ? 'laws' : v; setTab('search'); setScopeS('All'); setQ(''); setNavKey((n) => n + 1); setStack(['bills:list']); window.scrollTo(0, 0); }
+  };
   const top = stack[stack.length - 1];
   const m0 = en && top && !top.includes(':') ? en.list.find((m) => m.id === top) : null;
   return (
     <ScopeCtx.Provider value={{ scope, setScope }}><div onClick={(e) => {
       const el = e.target as HTMLElement;
+      if (el.closest('[data-menu]')) { setMenu(true); return; }
       const sf = el.closest('[data-f]') as HTMLElement | null;
       if (sf && ['All', 'Congress', 'Senate', 'House', 'Appointees', 'History'].includes(sf.dataset.f!)) { setStack([]); if (tab !== 'search') setTab('search'); setScope(sf.dataset.f!); window.scrollTo(0, 0); return; }
       const t = el.closest('[data-p],[data-bk],[data-lob],[data-firm],[data-com],[data-eth],[data-hp],[data-ha],[data-n],[data-co],[data-pac],[data-billkey],[data-state],[data-dist],[data-party-page],[data-race],[data-og],[data-stock],[data-ind],[data-caucus],[data-judge],[data-vote],[data-mvotes]') as HTMLElement | null;
@@ -265,16 +284,17 @@ export default function NextApp() {
       for (const k of ['p', 'bk', 'lob', 'firm', 'com', 'eth', 'hp', 'ha', 'n', 'co', 'pac', 'billkey', 'state', 'dist', 'partyPage', 'race', 'og', 'stock', 'ind', 'caucus', 'judge', 'vote', 'mvotes']) if (t.dataset[k]) { open(k === 'p' ? t.dataset[k]! : `${k === 'bk' || k === 'billkey' ? 'bill' : k === 'partyPage' ? 'party' : k}:${t.dataset[k]}`); return; }
     }}>
       {top && top.includes(':') && en ? (
-        <DetailRoute key={top} top={top} races={races} list={en.list} onBack={() => setStack((s) => s.slice(0, -1))} />
+        <DetailRoute key={top + navKey} top={top} races={races} list={en.list} onBack={() => setStack((s) => s.slice(0, -1))} />
       ) : m0 && en ? (
         <Member key={m0.id} m0={m0} list={en.list} POOL={en.POOL} asOf={data?.asOfAll || null} races={races} onBack={() => setStack((s) => s.slice(0, -1))} />
       ) : (
         <div id="app" role="main" tabIndex={-1}>
-          {scope !== 'All' && (tab === 'search' || tab === 'home') && en ? <div className="wrap"><SearchBar withMenu q={q} setQ={setQ} /><Explore scope={scope} list={en.list} q={q} /></div> : tab === 'stockstab' && !q.trim() ? (en ? <Stocks list={en.list} onBack={() => setTab('home')} /> : null) : tab === 'rankhub' && !q.trim() ? (en ? <Rankings list={en.list} onBack={() => setTab('home')} /> : null) : q.trim() ? (
+          {scope !== 'All' && (tab === 'search' || tab === 'home') && en ? <div className="wrap"><SearchBar withMenu q={q} setQ={setQ} /><Explore key={navKey} scope={scope} list={en.list} q={q} /></div> : tab === 'stockstab' && !q.trim() ? (en ? <Stocks list={en.list} onBack={() => setTab('home')} /> : null) : tab === 'rankhub' && !q.trim() ? (en ? <Rankings list={en.list} onBack={() => setTab('home')} /> : null) : q.trim() ? (
             <div className="wrap"><SearchBar withMenu={tab === 'search'} q={q} setQ={setQ} />{en && <Results q={q} list={en.list} />}</div>
           ) : tab === 'search' ? <Search data={data} q={q} setQ={setQ} /> : <Home data={data} q={q} setQ={setQ} />}
         </div>
       )}
+      <Drawer open={menu} onClose={() => setMenu(false)} onGo={navGo} />
       <nav className="tabbar" aria-label="Main">
         <div className="in" id="tabbar">
           {TABS.map(([k, l]) => (

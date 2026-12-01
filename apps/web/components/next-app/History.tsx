@@ -1,4 +1,5 @@
 // History scope: past members, past appointees, presidents & VPs (port of hist.js historyScreen).
+import { takeInit } from './navinit';
 import { useEffect, useMemo, useState } from 'react';
 import { M, ord } from '../../lib/next-app/elections';
 import { Hist, ROLE_SHORT, loadHist, yrsTxt } from '../../lib/next-app/hist';
@@ -38,7 +39,7 @@ const hFace = (p: any, s = 44) => initialsFace(p.initials, p.pc === 'N' ? 'nomf'
 
 export function HistoryPage({ q }: { q: string }) {
   const [H, setH] = useState<Hist | null>(null), [err, setErr] = useState(false);
-  const [hk, setHk] = useState('members'), [y0, setY0] = useState(HY_MIN), [y1, setY1] = useState(HY_MAX), [party, setParty] = useState('All'), [ch, setCh] = useState('All');
+  const [hk, setHk] = useState(takeInit('hk', 'members')), [y0, setY0] = useState(HY_MIN), [y1, setY1] = useState(HY_MAX), [party, setParty] = useState('All'), [ch, setCh] = useState('All');
   const [hsort, setHsort] = useState('recent'), [hdir, setHdir] = useState<number | null>(null), [asort, setAsort] = useState('recent'), [adir, setAdir] = useState<number | null>(null), [acat, setAcat] = useState('All');
   const [pop, setPop] = useState<string | null>(null), [lim, setLim] = useState(60);
   useEffect(() => { loadHist().then(setH).catch(() => setErr(true)); }, []);

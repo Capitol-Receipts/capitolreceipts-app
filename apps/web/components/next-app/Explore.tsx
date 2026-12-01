@@ -7,6 +7,7 @@ import { MemRow } from './Detail';
 import { Chev } from './MemberTabs';
 import { PartyCompare } from './Results';
 import { HistoryPage } from './History';
+import { NAVINIT, takeInit } from './navinit';
 
 type Spec<T> = [string, (x: T) => any, ((x: T) => any) | null, number];
 const MSORT: Record<string, Spec<Mem>> = {
@@ -44,8 +45,8 @@ function SortBar<T>({ specs, cur, dir, onSort, onDir }: { specs: Record<string, 
 
 const NCATS = ['All', 'Cabinet', 'Agency leaders', 'Judges', 'Ambassadors', 'Prosecutors & marshals'];
 export function Explore({ scope, list, q }: { scope: string; list: Mem[]; q: string }) {
-  const [party, setParty] = useState('All'), [msort, setMsort] = useState('name'), [mdir, setMdir] = useState<number | null>(null);
-  const [ncat, setNcat] = useState('All'), [nsort, setNsort] = useState('newest'), [ndir, setNdir] = useState<number | null>(null), [lim, setLim] = useState(60);
+  const [party, setParty] = useState(takeInit('party', 'All')), [msort, setMsort] = useState(MSORT[NAVINIT.msort || ''] ? NAVINIT.msort! : 'name'), [mdir, setMdir] = useState<number | null>(null);
+  const [ncat, setNcat] = useState(takeInit('ncat', 'All')), [nsort, setNsort] = useState('newest'), [ndir, setNdir] = useState<number | null>(null), [lim, setLim] = useState(60);
   const [noms, setNoms] = useState<any[] | null>(null);
   useEffect(() => { if (scope === 'Appointees') loadNoms().then(setNoms).catch(() => setNoms([])); }, [scope]);
   useEffect(() => setLim(60), [scope, q, party, ncat]);

@@ -1,3 +1,4 @@
+import { takeInit } from './navinit';
 // Bills & laws browser (port of nav.js billsScreen, billCard, billStats).
 import { useState } from 'react';
 import { ord } from '../../lib/next-app/elections';
@@ -50,7 +51,7 @@ function Stats({ keys, mode, bcong, H, env }: { keys: string[]; mode: string; bc
 
 export function BillsPage({ env }: { env: Env }) {
   const { H, L } = useHP();
-  const [mode, setMode] = useState('lobbied'), [q, setQ] = useState(''), [bcong, setBcong] = useState<string | number>(119), [lim, setLim] = useState(60);
+  const [mode, setMode] = useState(takeInit('bmode', 'lobbied')), [q, setQ] = useState(''), [bcong, setBcong] = useState<string | number>(119), [lim, setLim] = useState(60);
   if (!H) return <Loading what="bill records" onBack={env.onBack} />;
   const ql = q.trim().toLowerCase();
   const K = Object.keys(H.bills);
