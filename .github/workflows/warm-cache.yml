@@ -37,7 +37,7 @@ jobs:
           for k in people careers appointees bills pacs lobby_clients lobby_firms committees ethics; do paths+=("rpc/get_light?kind=$k"); done
           for p in "${paths[@]}"; do
             for try in 1 2 3; do
-              out=$(curl -s -o /dev/null -H 'Accept-Encoding: gzip' -w '%{http_code} %{time_total}s %header{x-vercel-cache}' --max-time 90 "$B$(enc "$p")")
+              out=$(curl -s -o /dev/null -H 'Accept-Encoding: gzip' -w '%{http_code} %{time_total}s %header{x-vercel-cache}' --max-time 90 "$B$(enc "$p")") || out="000 curl-failed $?"  
               echo "$out  $p"
               case "$out" in 200*) break;; esac
               sleep 10
