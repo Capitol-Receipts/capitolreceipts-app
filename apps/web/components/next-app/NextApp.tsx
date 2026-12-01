@@ -170,7 +170,7 @@ function BrowseParty({ data }: { data: Data | null }) {
       <section className="sec"><div className="sh"><h2>Browse</h2></div>
         <div className="bgrid">
           {BROWSE.map(([k, cls, ic, label, sub]) => (
-            <button key={k} className={'btile ' + cls} {...(['lobbying', 'committees', 'ethics'].includes(k) ? { 'data-go': k } : {})}><span className="bti"><Icon n={ic} /></span><b>{label}</b><span>{data ? sub(data) : '\u00a0'}</span></button>
+            <button key={k} className={'btile ' + cls} {...(['bills', 'lobbying', 'committees', 'ethics'].includes(k) ? { 'data-go': k } : {})}><span className="bti"><Icon n={ic} /></span><b>{label}</b><span>{data ? sub(data) : '\u00a0'}</span></button>
           ))}
         </div>
       </section>
@@ -253,7 +253,7 @@ export default function NextApp() {
     <div onClick={(e) => {
       const el = e.target as HTMLElement;
       const t = el.closest('[data-p],[data-bk],[data-lob],[data-firm],[data-com],[data-eth],[data-hp],[data-ha],[data-n],[data-co],[data-pac],[data-billkey],[data-state],[data-dist],[data-party-page],[data-race],[data-og],[data-stock],[data-ind],[data-caucus],[data-judge],[data-vote],[data-mvotes]') as HTMLElement | null;
-      if (!t) { const g = el.closest('[data-go]') as HTMLElement | null; if (g && (g.dataset.go === 'elections' || g.dataset.go === 'ogroups' || g.dataset.go === 'industries' || g.dataset.go === 'caucuses' || g.dataset.go === 'judges' || g.dataset.go === 'lobbying' || g.dataset.go === 'ethics' || g.dataset.go === 'committees')) open(g.dataset.go + ':list'); return; }
+      if (!t) { const g = el.closest('[data-go]') as HTMLElement | null; if (g && (g.dataset.go === 'elections' || g.dataset.go === 'ogroups' || g.dataset.go === 'industries' || g.dataset.go === 'caucuses' || g.dataset.go === 'judges' || g.dataset.go === 'lobbying' || g.dataset.go === 'ethics' || g.dataset.go === 'bills' || g.dataset.go === 'committees')) open(g.dataset.go + ':list'); return; }
       for (const k of ['p', 'bk', 'lob', 'firm', 'com', 'eth', 'hp', 'ha', 'n', 'co', 'pac', 'billkey', 'state', 'dist', 'partyPage', 'race', 'og', 'stock', 'ind', 'caucus', 'judge', 'vote', 'mvotes']) if (t.dataset[k]) { open(k === 'p' ? t.dataset[k]! : `${k === 'bk' || k === 'billkey' ? 'bill' : k === 'partyPage' ? 'party' : k}:${t.dataset[k]}`); return; }
     }}>
       {top && top.includes(':') && en ? (
