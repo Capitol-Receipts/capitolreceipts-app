@@ -4,14 +4,20 @@ Usage: python scripts/indexnow.py daily   (the pages that change every day: dire
        python scripts/indexnow.py full    (every page in the sitemaps; for a one-time or occasional full submission)
 The key file lives at https://www.capitolreceipts.com/e2d3f5e148655d08c6d224c446b615c5.txt (site/e2d3f5e148655d08c6d224c446b615c5.txt).
 """
-import json, re, sys, time, urllib.request
+import json, re, sys, time, urllib.error, urllib.request
 
 SITE = 'https://www.capitolreceipts.com'
 KEY = 'e2d3f5e148655d08c6d224c446b615c5'
 UA = {'User-Agent': 'CapitolReceipts IndexNow (https://www.capitolreceipts.com)'}
 
 def get(url):
-    return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120).read().decode()
+    # the site answers 503 for ~20 s when its database is busy; wait and ask again
+    for i in range(4):
+        try:
+            return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120).read().decode()
+        except urllib.error.HTTPError as e:
+            if e.code != 503 or i == 3: raise
+            time.sleep(25)
 
 def submit(urls):
     for i in range(0, len(urls), 10000):

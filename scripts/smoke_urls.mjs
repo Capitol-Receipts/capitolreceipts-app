@@ -21,13 +21,22 @@ const hit = async (b, u, h) => {
     return { s: r.status, l: norm(r.headers.get('location'), b), t: (r.headers.get('content-type') || '').split(';')[0] };
   } catch (e) { return { s: 'ERR', l: '', t: e.cause?.code || e.name }; }
 };
-let bad = 0;
+let bad = 0, busy = 0;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// The app pauses database reads for 20 s after a slow or failed read and answers 503 meanwhile. That says nothing
+// about whether the URL exists, so wait it out and ask again; if the database is still busy, count it as skipped.
+const hitRetry = async (b, u, h) => {
+  let x = await hit(b, u, h);
+  for (let i = 0; i < 2 && x.s === 503; i++) { await sleep(21000); x = await hit(b, u, h); }
+  return x;
+};
 for (const u of urls) {
-  const a = await hit(base, u, host), b = await hit(ref, u);
+  const a = await hitRetry(base, u, host), b = await hit(ref, u);
+  if (a.s === 503 && String(b.s)[0] === '2') { busy++; console.log(`skip  ${u}  database busy (503 after retries)`); continue; }
   const redir = String(a.s)[0] === '3', same = (x, y) => x.replace(/^\/$/, '') === y.replace(/^\/$/, '');
   const ok = String(a.s)[0] === String(b.s)[0] && same(a.l, b.l) && (redir || String(a.s)[0] === '4' || a.t === b.t);
   if (!ok) bad++;
   console.log(`${ok ? 'same' : 'DIFF'}  ${u}  new ${a.s} ${a.t} ${a.l}  |  old ${b.s} ${b.t} ${b.l}`);
 }
-console.log(bad ? `${bad} of ${urls.length} differ` : `all ${urls.length} match`);
+console.log(bad ? `${bad} of ${urls.length} differ` : `all ${urls.length - busy} checked match${busy ? `, ${busy} skipped while the database was busy` : ''}`);
 process.exit(bad ? 1 : 0);

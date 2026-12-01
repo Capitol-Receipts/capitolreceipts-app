@@ -25,7 +25,7 @@ def fetch(url, follow=False):
             r = op.open(urllib.request.Request(url, headers=UA), timeout=60)
             return r.status, dict(r.headers), r.read()
         except urllib.error.HTTPError as e:
-            if e.code >= 500 and attempt < 2: time.sleep(3); continue
+            if e.code >= 500 and attempt < 2: time.sleep(25 if e.code == 503 else 3); continue
             return e.code, dict(e.headers or {}), e.read() if e.fp else b''
         except Exception as e:
             if attempt < 2: time.sleep(3); continue

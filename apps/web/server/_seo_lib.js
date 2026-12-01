@@ -19,7 +19,12 @@ async function viaCache(p, opt) {
 // page answer "try again later" right away, so requests don't pile up and keep it overloaded.
 let DB_PAUSE = 0;
 let lastNotify = 0;
+// One slow read is not an outage: only pause after three failures within 30 s, and clear the count on any success.
+let FAILS = [];
 const pauseDb = () => {
+  const now = Date.now();
+  FAILS = FAILS.filter((t) => now - t < 30e3); FAILS.push(now);
+  if (FAILS.length < 3) return;
   DB_PAUSE = Date.now() + 20e3;
   if (Date.now() - lastNotify > 300e3) { lastNotify = Date.now(); fetch(SB.replace('/rest/v1/', '/functions/v1/uptime?db=1'), { method: 'POST', body: '{}', signal: AbortSignal.timeout(15000) }).catch(() => {}); }
 };
@@ -32,6 +37,7 @@ async function q(p, opt = {}) {
     let r;
     try { r = await fetch(SB + p, { headers, signal: AbortSignal.timeout(9000) }); } catch (e) { if (i < 1 && e.name !== 'TimeoutError') { await new Promise(f => setTimeout(f, 400)); continue; } pauseDb(); throw e; }
     if (r.ok || r.status === 206) {
+      FAILS = [];
       const rows = await r.json();
       if (opt.count) { const cr = r.headers.get('content-range') || ''; return { rows, total: +(cr.split('/')[1] || rows.length) }; }
       return rows;
