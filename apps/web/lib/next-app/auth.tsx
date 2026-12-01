@@ -7,12 +7,12 @@ const SB = { url: 'https://hxgckcriehvrolwnabpd.supabase.co', key: 'sb_publishab
 export type Plan = { pro?: boolean; status?: string; trial_ends?: string; trial_used?: boolean; period_end?: string; billing?: boolean };
 export type AuthMode = 'in' | 'up' | 'reset';
 type Ctx = {
-  user: User | null; ready: boolean; plan: Plan | null; isPro: boolean; stocks: string[]; watch: (t: string) => void; unwatch: (t: string) => void; following: string[]; home: string;
+  saveHome: (zip: string, home: string, dist: number[] | null) => void; user: User | null; ready: boolean; plan: Plan | null; isPro: boolean; stocks: string[]; watch: (t: string) => void; unwatch: (t: string) => void; following: string[]; home: string;
   toggleFollow: (id: string) => void; isFollowing: (id: string) => boolean;
   askSignIn: (mode?: AuthMode, why?: string) => void; signOut: () => Promise<void>;
   client: SupabaseClient | null; sheet: { mode: AuthMode; why?: string } | null; closeSheet: () => void; setMode: (m: AuthMode) => void;
 };
-const C = createContext<Ctx>({ user: null, ready: false, plan: null, isPro: false, stocks: [], watch: () => {}, unwatch: () => {}, following: [], home: '', toggleFollow: () => {}, isFollowing: () => false, askSignIn: () => {}, signOut: async () => {}, client: null, sheet: null, closeSheet: () => {}, setMode: () => {} });
+const C = createContext<Ctx>({ saveHome: () => {}, user: null, ready: false, plan: null, isPro: false, stocks: [], watch: () => {}, unwatch: () => {}, following: [], home: '', toggleFollow: () => {}, isFollowing: () => false, askSignIn: () => {}, signOut: async () => {}, client: null, sheet: null, closeSheet: () => {}, setMode: () => {} });
 export const useAuth = () => useContext(C);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -55,6 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const saveStocks = useCallback((next: string[]) => { if (client && user) client.from('user_prefs').upsert({ user_id: user.id, stocks: next, updated_at: new Date().toISOString() }).then(() => {}); }, [client, user]);
   const watch = useCallback((t: string) => { const T = t.trim().toUpperCase(); if (!T) return; setStocks((p) => { if (p.includes(T)) return p; const n = [...p, T]; saveStocks(n); return n; }); }, [saveStocks]);
   const unwatch = useCallback((t: string) => setStocks((p) => { const n = p.filter((x) => x !== t); saveStocks(n); return n; }), [saveStocks]);
+  const saveHome = useCallback((zip: string, h: string, dist: number[] | null) => { setHome(h); store.set('home', h); store.set('dist', dist || []); store.set('zip', zip); if (client && user) client.from('user_prefs').upsert({ user_id: user.id, zip: zip || null, home: h || null, dist: dist && dist.length ? dist : null, updated_at: new Date().toISOString() }).then(() => {}); }, [client, user]);
   const askSignIn = useCallback((mode: AuthMode = 'in', why?: string) => setSheet({ mode, why }), []);
   const toggleFollow = useCallback((id: string) => {
     if (!user) { setSheet({ mode: 'in', why: 'Sign in to follow people. You’ll see everyone you follow in one place, on any device.' }); return; }
@@ -62,9 +63,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setFollowing(next); save(next);
   }, [user, save]);
   const value = useMemo<Ctx>(() => ({
-    user, ready, plan, isPro: !!plan?.pro, stocks, watch, unwatch, following, home, toggleFollow, isFollowing: (id) => following.includes(id), askSignIn, client,
+    saveHome, user, ready, plan, isPro: !!plan?.pro, stocks, watch, unwatch, following, home, toggleFollow, isFollowing: (id) => following.includes(id), askSignIn, client,
     signOut: async () => { await client?.auth.signOut(); setUser(null); setFollowing([]); },
     sheet, closeSheet: () => setSheet(null), setMode: (mode) => setSheet((s) => (s ? { ...s, mode } : s)),
-  }), [user, ready, plan, stocks, watch, unwatch, following, home, toggleFollow, askSignIn, client, sheet]);
+  }), [saveHome, user, ready, plan, stocks, watch, unwatch, following, home, toggleFollow, askSignIn, client, sheet]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }
