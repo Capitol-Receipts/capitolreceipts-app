@@ -14,8 +14,8 @@ import { store } from '../../lib/next-app/store';
 import { M, ord, Race, Cand, candImg, daysToElection, initials, lastName, leadPair, pc, raceName, pviText, resShort, resTagText, splitOf, toWatch } from '../../lib/next-app/elections';
 import DetailRoute from './Routes';
 import { loadEs, watchSpanish } from '../../lib/next-app/i18n';
-import { Drawer } from './Drawer';
-import { AuthProvider } from '../../lib/next-app/auth';
+import { Drawer, RailMenu } from './Drawer';
+import { AuthProvider, useAuth } from '../../lib/next-app/auth';
 import { AuthSheet } from './AuthSheet';
 import { MyRepsPage, AccountPage } from './Account';
 import { NAVINIT } from './navinit';
@@ -254,6 +254,9 @@ function NextAppInner() {
   const [stack, setStack] = useState<string[]>([]);
   const [q, setQ] = useState('');
   const [scope, setScopeS] = useState('All');
+  const auth = useAuth();
+  const [wide, setWide] = useState(false);
+  useEffect(() => { const mq = matchMedia('(min-width:1024px)'); const f = () => setWide(mq.matches); f(); mq.addEventListener('change', f); return () => mq.removeEventListener('change', f); }, []);
   const [lang, setLangS] = useState('en');
   useEffect(() => { setLangS(store.get('lang', 'en') as string); }, []);
   useEffect(() => { if (lang !== 'es') return; let stop = () => {}; let dead = false; loadEs().then(() => { if (!dead) stop = watchSpanish(); }); return () => { dead = true; stop(); }; }, [lang]);
@@ -279,6 +282,9 @@ function NextAppInner() {
     else if (k === 'hist') { NAVINIT.hk = v === 'archive' ? 'members' : v; toSearch('History'); }
     else if (k === 'party') { setTab('search'); setScopeS('All'); setQ(''); setStack(['party:' + v]); window.scrollTo(0, 0); }
     else if (['pro', 'radar', 'perf', 'mystocks'].includes(k)) { setTab('search'); setScopeS('All'); setQ(''); setStack([k + ':page']); window.scrollTo(0, 0); }
+    else if (k === 'signin') auth.askSignIn('in');
+    else if (k === 'stocks') { setStack([]); setTab('stockstab'); setQ(''); window.scrollTo(0, 0); }
+    else if (['elections', 'committees', 'lobbying', 'industries', 'judges', 'caucuses', 'ethics', 'ogroups'].includes(k)) { setTab('search'); setScopeS('All'); setQ(''); setStack([k + ':list']); window.scrollTo(0, 0); }
     else if (k === 'xtr') { setTab('search'); setScopeS('All'); setQ(''); setStack(['xtr:list']); window.scrollTo(0, 0); }
     else if (k === 'compare') { setTab('search'); setScopeS('All'); setQ(''); setStack(['compare:list']); window.scrollTo(0, 0); }
     else if (k === 'bills') { NAVINIT.bmode = v === 'search' ? 'laws' : v; setTab('search'); setScopeS('All'); setQ(''); setNavKey((n) => n + 1); setStack(['bills:list']); window.scrollTo(0, 0); }
@@ -307,7 +313,8 @@ function NextAppInner() {
           ) : tab === 'search' ? <Search data={data} q={q} setQ={setQ} /> : <Home data={data} q={q} setQ={setQ} />}
         </div>
       )}
-      <Drawer open={menu} onClose={() => setMenu(false)} onGo={navGo} />
+      <Drawer open={menu} onClose={() => setMenu(false)} onGo={navGo} signedIn={!!auth.user} lang={lang} />
+      {wide && <RailMenu onGo={navGo} signedIn={!!auth.user} lang={lang} />}
       <nav className="tabbar" aria-label="Main">
         <div className="in" id="tabbar">
           {TABS.map(([k, l]) => (
