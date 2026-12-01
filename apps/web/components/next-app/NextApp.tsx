@@ -274,6 +274,7 @@ function NextAppInner() {
     else if (k === 'ncat') { NAVINIT.ncat = v; toSearch('Appointees'); }
     else if (k === 'hist') { NAVINIT.hk = v === 'archive' ? 'members' : v; toSearch('History'); }
     else if (k === 'party') { setTab('search'); setScopeS('All'); setQ(''); setStack(['party:' + v]); window.scrollTo(0, 0); }
+    else if (k === 'xtr') { setTab('search'); setScopeS('All'); setQ(''); setStack(['xtr:list']); window.scrollTo(0, 0); }
     else if (k === 'compare') { setTab('search'); setScopeS('All'); setQ(''); setStack(['compare:list']); window.scrollTo(0, 0); }
     else if (k === 'bills') { NAVINIT.bmode = v === 'search' ? 'laws' : v; setTab('search'); setScopeS('All'); setQ(''); setNavKey((n) => n + 1); setStack(['bills:list']); window.scrollTo(0, 0); }
   };
@@ -285,9 +286,9 @@ function NextAppInner() {
       if (el.closest('[data-menu]')) { setMenu(true); return; }
       const sf = el.closest('[data-f]') as HTMLElement | null;
       if (sf && ['All', 'Congress', 'Senate', 'House', 'Appointees', 'History'].includes(sf.dataset.f!)) { setStack([]); if (tab !== 'search') setTab('search'); setScope(sf.dataset.f!); window.scrollTo(0, 0); return; }
-      const t = el.closest('[data-p],[data-bk],[data-lob],[data-firm],[data-com],[data-eth],[data-hp],[data-ha],[data-n],[data-co],[data-pac],[data-billkey],[data-state],[data-dist],[data-party-page],[data-race],[data-og],[data-stock],[data-ind],[data-caucus],[data-judge],[data-vote],[data-mvotes]') as HTMLElement | null;
-      if (!t) { const g = el.closest('[data-go]') as HTMLElement | null; if (g && (g.dataset.go === 'elections' || g.dataset.go === 'ogroups' || g.dataset.go === 'industries' || g.dataset.go === 'caucuses' || g.dataset.go === 'judges' || g.dataset.go === 'lobbying' || g.dataset.go === 'ethics' || g.dataset.go === 'bills' || g.dataset.go === 'committees')) open(g.dataset.go + ':list'); return; }
-      for (const k of ['p', 'bk', 'lob', 'firm', 'com', 'eth', 'hp', 'ha', 'n', 'co', 'pac', 'billkey', 'state', 'dist', 'partyPage', 'race', 'og', 'stock', 'ind', 'caucus', 'judge', 'vote', 'mvotes']) if (t.dataset[k]) { open(k === 'p' ? t.dataset[k]! : `${k === 'bk' || k === 'billkey' ? 'bill' : k === 'partyPage' ? 'party' : k}:${t.dataset[k]}`); return; }
+      const t = el.closest('[data-p],[data-bk],[data-lob],[data-firm],[data-com],[data-eth],[data-hp],[data-ha],[data-n],[data-co],[data-pac],[data-billkey],[data-state],[data-dist],[data-party-page],[data-race],[data-og],[data-stock],[data-ind],[data-caucus],[data-judge],[data-vote],[data-mvotes],[data-xtr]') as HTMLElement | null;
+      if (!t) { const g = el.closest('[data-go]') as HTMLElement | null; if (g && (g.dataset.go === 'elections' || g.dataset.go === 'ogroups' || g.dataset.go === 'industries' || g.dataset.go === 'caucuses' || g.dataset.go === 'judges' || g.dataset.go === 'lobbying' || g.dataset.go === 'ethics' || g.dataset.go === 'bills' || g.dataset.go === 'committees' || g.dataset.go === 'xtr')) open(g.dataset.go + ':list'); return; }
+      for (const k of ['p', 'bk', 'lob', 'firm', 'com', 'eth', 'hp', 'ha', 'n', 'co', 'pac', 'billkey', 'state', 'dist', 'partyPage', 'race', 'og', 'stock', 'ind', 'caucus', 'judge', 'vote', 'mvotes', 'xtr']) if (t.dataset[k]) { open(k === 'p' ? t.dataset[k]! : `${k === 'bk' || k === 'billkey' ? 'bill' : k === 'partyPage' ? 'party' : k}:${t.dataset[k]}`); return; }
     }}>
       {top && top.includes(':') && en ? (
         <DetailRoute key={top + navKey} top={top} races={races} list={en.list} onBack={() => setStack((s) => s.slice(0, -1))} />

@@ -1,3 +1,4 @@
+import { ExecTradesPage, ExecTradesOne } from './Detail11';
 import { Shell } from './Detail9';
 import { PartyCompare } from './Results';
 import { useMemo } from 'react';
@@ -51,6 +52,7 @@ export default function DetailRoute({ top, list, onBack, races }: { top: string;
     case 'ethics': return <EthicsListPage env={env} />;
     case 'bills': return <BillsPage env={env} />;
     case 'compare': return <Shell title="Compare the parties" bg="bg-capfull" env={env} sub="Democrats and Republicans side by side, across everyone in Congress."><PartyCompare ms={list.filter((m) => m.chamber === 'Senate' || m.chamber === 'House')} title="Congress" /></Shell>;
+    case 'xtr': return id === 'list' ? <ExecTradesPage env={env} /> : <ExecTradesOne slug={id} env={env} />;
     case 'eth': return <EthicsPage id={id} env={env} />;
     default: return <NotFound onBack={onBack} />;
   }
