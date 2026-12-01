@@ -13,6 +13,7 @@ import { ST, fmtISO } from '../../lib/next-app/format';
 import { store } from '../../lib/next-app/store';
 import { M, ord, Race, Cand, candImg, daysToElection, initials, lastName, leadPair, pc, raceName, pviText, resShort, resTagText, splitOf, toWatch } from '../../lib/next-app/elections';
 import DetailRoute from './Routes';
+import { loadEs, watchSpanish } from '../../lib/next-app/i18n';
 import { Drawer } from './Drawer';
 import { AuthProvider } from '../../lib/next-app/auth';
 import { AuthSheet } from './AuthSheet';
@@ -253,6 +254,9 @@ function NextAppInner() {
   const [stack, setStack] = useState<string[]>([]);
   const [q, setQ] = useState('');
   const [scope, setScopeS] = useState('All');
+  const [lang, setLangS] = useState('en');
+  useEffect(() => { setLangS(store.get('lang', 'en') as string); }, []);
+  useEffect(() => { if (lang !== 'es') return; let stop = () => {}; let dead = false; loadEs().then(() => { if (!dead) stop = watchSpanish(); }); return () => { dead = true; stop(); }; }, [lang]);
   const [menu, setMenu] = useState(false), [navKey, setNavKey] = useState(0);
   const setScope = (s: string) => { setScopeS(s); setQ(''); };
   const racesRows = useLoaded<{ data: Race }>('races?select=data&order=id');
@@ -284,6 +288,7 @@ function NextAppInner() {
   return (
     <ScopeCtx.Provider value={{ scope, setScope }}><div onClick={(e) => {
       const el = e.target as HTMLElement;
+      const lg = el.closest('[data-lang]') as HTMLElement | null; if (lg) { store.set('lang', lg.dataset.lang); location.reload(); return; }
       if (el.closest('[data-menu]')) { setMenu(true); return; }
       const sf = el.closest('[data-f]') as HTMLElement | null;
       if (sf && ['All', 'Congress', 'Senate', 'House', 'Appointees', 'History'].includes(sf.dataset.f!)) { setStack([]); if (tab !== 'search') setTab('search'); setScope(sf.dataset.f!); window.scrollTo(0, 0); return; }
