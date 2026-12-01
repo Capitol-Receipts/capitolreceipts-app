@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Mem } from '../../lib/next-app/member';
 import { CompanyPage, PacPage } from './Detail2';
+import { AppPage, NomPage, PastPage } from './Detail3';
 import { BillPage, ClientPage, CommPage, EthicsPage, FirmPage, NotFound } from './Detail';
 
 /** Picks the screen for a "kind:id" entry on the navigation stack. */
@@ -15,6 +16,9 @@ export default function DetailRoute({ top, list, onBack }: { top: string; list: 
     case 'com': return <CommPage id={id} env={env} />;
     case 'co': return <CompanyPage id={id} env={env} />;
     case 'pac': return <PacPage id={id} env={env} />;
+    case 'hp': return <PastPage id={id} env={env} />;
+    case 'ha': return <AppPage id={id} env={env} />;
+    case 'n': return <NomPage id={id} env={env} />;
     case 'eth': return <EthicsPage id={id} env={env} />;
     default: return <NotFound onBack={onBack} />;
   }
