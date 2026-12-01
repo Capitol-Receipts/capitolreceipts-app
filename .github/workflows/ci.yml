@@ -26,6 +26,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run check
       - run: pnpm test
+      - run: pnpm --filter @cr/shared test
       - run: pnpm run typecheck
       - run: pnpm run build
       # readable stack traces: upload source maps under this commit's release (the same id the app reports as its release)
