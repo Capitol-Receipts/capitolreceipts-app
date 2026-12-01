@@ -23,7 +23,7 @@ export function PNav({ title, onBack }: { title: string; onBack: () => void }) {
       <button onClick={onBack} aria-label="Back">{svgIcon(<path d="M15 4l-8 8 8 8" />, 2.4)}</button>
       <span className="mid" style={{ opacity: 1 }} tabIndex={-1}>{title}</span>
       <button aria-label="Share">{svgIcon(<path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M6 11H5v10h14V11h-1" />, 2)}</button>
-      <span className="pright"><button aria-label="Menu">{svgIcon(<path d="M4 7h16M4 12h16M4 17h16" />, 2.3)}</button></span>
+      <span className="pright"><button aria-label="Menu" data-menu>{svgIcon(<path d="M4 7h16M4 12h16M4 17h16" />, 2.3)}</button></span>
     </div></header>
   );
 }

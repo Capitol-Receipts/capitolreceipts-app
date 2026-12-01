@@ -1,3 +1,4 @@
+import { CorrectionsPage, BrowsePage } from './Trust';
 import { PacsPage, CompaniesPage } from './Detail12';
 import { HowPage, SourcesPage } from './Info';
 import { LeadersPage } from './Leaders';
@@ -21,7 +22,7 @@ import { BillsPage } from './Detail10';
 import { BillPage, ClientPage, CommPage, EthicsPage, FirmPage, NotFound } from './Detail';
 
 /** Picks the screen for a "kind:id" entry on the navigation stack. */
-export default function DetailRoute({ top, list, onBack, races }: { top: string; list: Mem[]; onBack: () => void; races?: Race[] | null }) {
+export default function DetailRoute({ top, list, onBack, races, onGo }: { top: string; list: Mem[]; onBack: () => void; races?: Race[] | null; onGo: (g: string) => void }) {
   const byId = useMemo(() => Object.fromEntries(list.map((m) => [m.id, m])), [list]);
   const i = top.indexOf(':'), kind = top.slice(0, i), id = top.slice(i + 1);
   const env = { list, byId, onBack, races };
@@ -66,6 +67,8 @@ export default function DetailRoute({ top, list, onBack, races }: { top: string;
     case 'sources': return <SourcesPage env={env} />;
     case 'pacs': return <PacsPage env={env} />;
     case 'companies': return <CompaniesPage env={env} />;
+    case 'corrections': return <CorrectionsPage env={env} />;
+    case 'browse': return <BrowsePage env={env} onGo={onGo} />;
     case 'eth': return <EthicsPage id={id} env={env} />;
     default: return <NotFound onBack={onBack} />;
   }

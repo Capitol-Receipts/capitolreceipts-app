@@ -286,7 +286,7 @@ function NextAppInner() {
     else if (k === 'stocks') { setStack([]); setTab('stockstab'); setQ(''); window.scrollTo(0, 0); }
     else if (['elections', 'committees', 'lobbying', 'industries', 'judges', 'caucuses', 'ethics', 'ogroups', 'pacs', 'companies'].includes(k)) { setTab('search'); setScopeS('All'); setQ(''); setStack([k + ':list']); window.scrollTo(0, 0); }
     else if (k === 'leaders') { setTab('search'); setScopeS('All'); setQ(''); setStack(['leaders:' + (v || 'wh')]); window.scrollTo(0, 0); }
-    else if (k === 'how' || k === 'sources') { setTab('search'); setScopeS('All'); setQ(''); setStack([k + ':page']); window.scrollTo(0, 0); }
+    else if (k === 'how' || k === 'sources' || k === 'corrections' || k === 'browse') { setTab('search'); setScopeS('All'); setQ(''); setStack([k + ':page']); window.scrollTo(0, 0); }
     else if (k === 'xtr') { setTab('search'); setScopeS('All'); setQ(''); setStack(['xtr:list']); window.scrollTo(0, 0); }
     else if (k === 'compare') { setTab('search'); setScopeS('All'); setQ(''); setStack(['compare:list']); window.scrollTo(0, 0); }
     else if (k === 'bills') { NAVINIT.bmode = v === 'search' ? 'laws' : v; setTab('search'); setScopeS('All'); setQ(''); setNavKey((n) => n + 1); setStack(['bills:list']); window.scrollTo(0, 0); }
@@ -297,6 +297,7 @@ function NextAppInner() {
     <ScopeCtx.Provider value={{ scope, setScope }}><div onClick={(e) => {
       const el = e.target as HTMLElement;
       const lg = el.closest('[data-lang]') as HTMLElement | null; if (lg) { store.set('lang', lg.dataset.lang); location.reload(); return; }
+      if (el.closest('[aria-label="Share"]')) { const u = location.origin + location.pathname + (top ? '?m=' + encodeURIComponent(top) : ''); const nav = navigator as Navigator & { share?: (d: { url: string; title: string }) => Promise<void> }; if (nav.share) nav.share({ url: u, title: document.title }).catch(() => {}); else navigator.clipboard?.writeText(u).catch(() => {}); return; }
       if (el.closest('[data-menu]')) { setMenu(true); return; }
       const sf = el.closest('[data-f]') as HTMLElement | null;
       if (sf && ['All', 'Congress', 'Senate', 'House', 'Appointees', 'History'].includes(sf.dataset.f!)) { setStack([]); if (tab !== 'search') setTab('search'); setScope(sf.dataset.f!); window.scrollTo(0, 0); return; }
@@ -305,7 +306,7 @@ function NextAppInner() {
       for (const k of ['p', 'bk', 'lob', 'firm', 'com', 'eth', 'hp', 'ha', 'n', 'co', 'pac', 'billkey', 'state', 'dist', 'partyPage', 'race', 'og', 'stock', 'ind', 'caucus', 'judge', 'vote', 'mvotes', 'xtr', 'xpro']) if (t.dataset[k]) { open(k === 'xpro' ? t.dataset[k]! + ':page' : k === 'p' ? t.dataset[k]! : `${k === 'bk' || k === 'billkey' ? 'bill' : k === 'partyPage' ? 'party' : k}:${t.dataset[k]}`); return; }
     }}>
       {top && top.includes(':') && en ? (
-        <DetailRoute key={top + navKey} top={top} races={races} list={en.list} onBack={() => setStack((s) => s.slice(0, -1))} />
+        <DetailRoute key={top + navKey} onGo={navGo} top={top} races={races} list={en.list} onBack={() => setStack((s) => s.slice(0, -1))} />
       ) : m0 && en ? (
         <Member key={m0.id} m0={m0} list={en.list} POOL={en.POOL} asOf={data?.asOfAll || null} races={races} onBack={() => setStack((s) => s.slice(0, -1))} />
       ) : (

@@ -203,7 +203,7 @@ export function BillPage({ k, env }: { k: string; env: Env }) {
   const sp = env.byId[spId] || H.HP[spId];
   const spRow = sp ? (env.byId[spId] ? <MemRow m={env.byId[spId]} right="Sponsor" /> : <PastRow p={sp} right="Sponsor" />) : <div className="row plain" style={{ cursor: 'default' }}><span className="t">{spn}</span></div>;
   return <>
-    <header className="pnav" id="nav"><div className="in"><button onClick={env.onBack} aria-label="Back">{svgIcon(<path d="M15 4l-8 8 8 8" />, 2.4)}</button><span className="mid">{p.label}</span><button aria-label="Share">{svgIcon(<path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M6 11H5v10h14V11h-1" />, 2)}</button><span className="pright"><button aria-label="Menu">{svgIcon(<path d="M4 7h16M4 12h16M4 17h16" />, 2.3)}</button></span></div></header>
+    <header className="pnav" id="nav"><div className="in"><button onClick={env.onBack} aria-label="Back">{svgIcon(<path d="M15 4l-8 8 8 8" />, 2.4)}</button><span className="mid">{p.label}</span><button aria-label="Share">{svgIcon(<path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M6 11H5v10h14V11h-1" />, 2)}</button><span className="pright"><button aria-label="Menu" data-menu>{svgIcon(<path d="M4 7h16M4 12h16M4 17h16" />, 2.3)}</button></span></div></header>
     <section className="phero p-N bg-library"><div className="in"><span className="billno">{p.label}</span><h1 style={{ fontSize: (short || title).length > 80 ? 24 : 30 }}>{short || title}</h1><div className="psub">{nth(p.c)} Congress · {congLabel(p.c)}</div>
       <div className="pchips"><span>{st}</span>{pa ? <span>{pa}</span> : null}{law ? <span>{law}</span> : null}</div></div></section>
     <div className="wrap">

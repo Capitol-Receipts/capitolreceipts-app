@@ -111,7 +111,7 @@ export default function Member({ m0, list, POOL, asOf, races, onBack }: Props) {
         <span className="mid">{m.name}</span>
         <span className="pright">
           <button aria-label="Share">{svg(<path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M6 11H5v10h14V11h-1" />, 2)}</button>
-          <button aria-label="Menu">{svg(<path d="M4 7h16M4 12h16M4 17h16" />, 2.3)}</button>
+          <button aria-label="Menu" data-menu>{svg(<path d="M4 7h16M4 12h16M4 17h16" />, 2.3)}</button>
         </span>
       </div></header>
       <section className={`phero p-${m.party} ${m.chamber === 'Senate' ? 'bg-dusk' : 'bg-house'}`}><div className="in">
