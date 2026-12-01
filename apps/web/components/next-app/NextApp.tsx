@@ -252,9 +252,9 @@ export default function NextApp() {
   return (
     <div onClick={(e) => {
       const el = e.target as HTMLElement;
-      const t = el.closest('[data-p],[data-bk],[data-lob],[data-firm],[data-com],[data-eth],[data-hp],[data-ha],[data-n],[data-co],[data-pac],[data-billkey],[data-state],[data-dist],[data-party-page],[data-race],[data-og]') as HTMLElement | null;
-      if (!t) { const g = el.closest('[data-go]') as HTMLElement | null; if (g && (g.dataset.go === 'elections' || g.dataset.go === 'ogroups')) open(g.dataset.go + ':list'); return; }
-      for (const k of ['p', 'bk', 'lob', 'firm', 'com', 'eth', 'hp', 'ha', 'n', 'co', 'pac', 'billkey', 'state', 'dist', 'partyPage', 'race', 'og']) if (t.dataset[k]) { open(k === 'p' ? t.dataset[k]! : `${k === 'bk' || k === 'billkey' ? 'bill' : k === 'partyPage' ? 'party' : k}:${t.dataset[k]}`); return; }
+      const t = el.closest('[data-p],[data-bk],[data-lob],[data-firm],[data-com],[data-eth],[data-hp],[data-ha],[data-n],[data-co],[data-pac],[data-billkey],[data-state],[data-dist],[data-party-page],[data-race],[data-og],[data-stock],[data-ind]') as HTMLElement | null;
+      if (!t) { const g = el.closest('[data-go]') as HTMLElement | null; if (g && (g.dataset.go === 'elections' || g.dataset.go === 'ogroups' || g.dataset.go === 'industries')) open(g.dataset.go + ':list'); return; }
+      for (const k of ['p', 'bk', 'lob', 'firm', 'com', 'eth', 'hp', 'ha', 'n', 'co', 'pac', 'billkey', 'state', 'dist', 'partyPage', 'race', 'og', 'stock', 'ind']) if (t.dataset[k]) { open(k === 'p' ? t.dataset[k]! : `${k === 'bk' || k === 'billkey' ? 'bill' : k === 'partyPage' ? 'party' : k}:${t.dataset[k]}`); return; }
     }}>
       {top && top.includes(':') && en ? (
         <DetailRoute key={top} top={top} races={races} list={en.list} onBack={() => setStack((s) => s.slice(0, -1))} />

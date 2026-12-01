@@ -24,7 +24,7 @@ export default function Stocks({ list, onBack }: { list: Mem[]; onBack: () => vo
         <div className="lbanner bg-dusk pghero"><h1 tabIndex={-1}>Stocks Congress trades</h1><span>Every company stock that current members reported buying or selling since January 2025, ranked by how many members traded it.</span></div>
         <div className="sfield"><input id="sq2" className="search" type="search" placeholder="Search a ticker or company" value={q} onChange={(e) => { setQ(e.target.value); setLimit(60); }} aria-label="Search stocks" /></div>
         <section className="sec"><div className="group">{rows.slice(0, limit).map(([k, v], i) => (
-          <button className="row" key={k} style={{ gridTemplateColumns: 'auto 1fr auto auto' }}>
+          <button className="row" key={k} data-stock={k} style={{ gridTemplateColumns: 'auto 1fr auto auto' }}>
             <span className="rank">{i + 1}</span>
             <span style={{ minWidth: 0 }}><span className="t">{k}</span><br /><span className="s">{((ind[k] && ind[k][1]) || v.name || '').slice(0, 60)}</span></span>
             <span className="val">{v.mem.size} member{v.mem.size > 1 ? 's' : ''}<small> · {v.n} trades</small></span><Chev />

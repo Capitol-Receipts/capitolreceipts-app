@@ -9,7 +9,7 @@ import { Chev, HBars, Sec } from './MemberTabs';
 import { PNav } from './Rankings';
 
 export type Env4 = Env & { races?: Race[] | null };
-const partyLine = (m: Mem) => `${m.partyName} · ${m.chamber === 'Senate' ? 'Senator' : m.delegate ? 'Delegate' : 'Rep.'} · ${m.chamber === 'Senate' ? m.stateName : m.state + (m.district ? '-' + m.district : '')}`;
+export const partyLine = (m: Mem) => `${m.partyName} · ${m.chamber === 'Senate' ? 'Senator' : m.delegate ? 'Delegate' : 'Rep.'} · ${m.chamber === 'Senate' ? m.stateName : m.state + (m.district ? '-' + m.district : '')}`;
 
 export function CandFace({ c, size, byId }: { c: Race['c'][number]; size: number; byId: Record<string, Mem> }) {
   const m = c.bg ? byId[c.bg] : null;
@@ -26,7 +26,7 @@ export function RaceRow({ r, byId, sub }: { r: Race; byId: Record<string, Mem>; 
     <span style={{ minWidth: 0 }}><span className="t">{lead.length ? lead.map((c, i) => <span key={i}>{i ? <> <span className="rvs">vs</span> </> : null}{lastName(c.n)}</span>) : 'Candidates not set'}</span><span className="s">{line}</span></span>
     {r.res ? <span className="rval"><b className={'p-' + pc(r.res.p)}>{lastName(r.res.w)}</b><small>{r.res.flip ? (RESADJ[r.res.p] || '') + ' gain' : 'won'}</small></span> : <span className="rval"><b>{M(r.ot || 0)}</b><small>outside money</small></span>}<Chev /></button>;
 }
-const PlRow = ({ m, right, sub }: { m: Mem; right?: string; sub?: string }) => <button className="row" data-p={m.id} style={{ gridTemplateColumns: 'auto 1fr auto auto' }}><Face m={m} size={40} /><span style={{ minWidth: 0 }}><span className="t">{m.name}</span><br /><span className="s">{sub || partyLine(m)}</span></span><span className="val">{right || ''}</span><Chev /></button>;
+export const PlRow = ({ m, right, sub }: { m: Mem; right?: string; sub?: string }) => <button className="row" data-p={m.id} style={{ gridTemplateColumns: 'auto 1fr auto auto' }}><Face m={m} size={40} /><span style={{ minWidth: 0 }}><span className="t">{m.name}</span><br /><span className="s">{sub || partyLine(m)}</span></span><span className="val">{right || ''}</span><Chev /></button>;
 
 export function StatePage({ st, env }: { st: string; env: Env4 }) {
   const { H } = useHP();
