@@ -39,7 +39,7 @@ export const serverEnv = z.object({
 export type ServerEnv = z.infer<typeof serverEnv>;
 
 /** Parse and throw one readable error that lists every bad variable. */
-export function parseServerEnv(env: Record<string, string | undefined> = process.env): ServerEnv {
+export function parseServerEnv(env: Record<string, string | undefined> = (globalThis as unknown as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {}): ServerEnv {
   const r = serverEnv.safeParse(Object.fromEntries(Object.entries(env).map(([k, v]) => [k, v === '' ? undefined : v])));
   if (r.success) return r.data;
   throw new Error('Invalid environment: ' + r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '));
