@@ -8,7 +8,7 @@ import { CareerTab, InfluenceTab, MoneyTab, MoreTab, StocksTab, VotesTab } from 
 import { store } from '../../lib/next-app/store';
 
 const svg = (d: ReactNode, sw = 2.2, extra: Record<string, string> = {}) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" {...extra}>{d}</svg>;
-const CAT: Record<string, { name: string; icon: ReactNode }> = {
+export const CAT: Record<string, { name: string; icon: ReactNode }> = {
   money: { name: 'Money', icon: svg(<path d="M12 3v18M16.5 7.5c-.6-1.4-2.2-2.3-4.3-2.3-2.6 0-4.4 1.3-4.4 3.2 0 4.6 9 2.4 9 7 0 2-1.9 3.4-4.6 3.4-2.3 0-4-1-4.6-2.6" />) },
   stocks: { name: 'Stocks', icon: svg(<><path d="M3 17l6-6 4 4 8-8" /><path d="M15 7h6v6" /></>) },
   votes: { name: 'Votes', icon: svg(<><rect x="4" y="10" width="16" height="10" rx="2" /><path d="M9 10V5h6v5M9 14h6" /></>) },

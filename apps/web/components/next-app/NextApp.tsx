@@ -93,7 +93,7 @@ function ElectionsBlock({ races, byId }: { races: Race[] | null; byId: Record<st
   const hasRes = !!races?.some((r) => r.res);
   return (
     <section className="sec elhome wide">
-      <div className="sh"><h2>2026 elections</h2><button>All races</button></div>{' '}
+      <div className="sh"><h2>2026 elections</h2><button data-go="elections">All races</button></div>{' '}
       <div className="elhomegrid">
         <button className="elcard">
           {days < 0 ? (hasRes && house ? (
@@ -252,9 +252,9 @@ export default function NextApp() {
   return (
     <div onClick={(e) => {
       const el = e.target as HTMLElement;
-      const t = el.closest('[data-p],[data-bk],[data-lob],[data-firm],[data-com],[data-eth],[data-hp],[data-ha],[data-n],[data-co],[data-pac],[data-billkey],[data-state],[data-dist],[data-party-page]') as HTMLElement | null;
-      if (!t) return;
-      for (const k of ['p', 'bk', 'lob', 'firm', 'com', 'eth', 'hp', 'ha', 'n', 'co', 'pac', 'billkey', 'state', 'dist', 'partyPage']) if (t.dataset[k]) { open(k === 'p' ? t.dataset[k]! : `${k === 'bk' || k === 'billkey' ? 'bill' : k === 'partyPage' ? 'party' : k}:${t.dataset[k]}`); return; }
+      const t = el.closest('[data-p],[data-bk],[data-lob],[data-firm],[data-com],[data-eth],[data-hp],[data-ha],[data-n],[data-co],[data-pac],[data-billkey],[data-state],[data-dist],[data-party-page],[data-race],[data-og]') as HTMLElement | null;
+      if (!t) { const g = el.closest('[data-go]') as HTMLElement | null; if (g && (g.dataset.go === 'elections' || g.dataset.go === 'ogroups')) open(g.dataset.go + ':list'); return; }
+      for (const k of ['p', 'bk', 'lob', 'firm', 'com', 'eth', 'hp', 'ha', 'n', 'co', 'pac', 'billkey', 'state', 'dist', 'partyPage', 'race', 'og']) if (t.dataset[k]) { open(k === 'p' ? t.dataset[k]! : `${k === 'bk' || k === 'billkey' ? 'bill' : k === 'partyPage' ? 'party' : k}:${t.dataset[k]}`); return; }
     }}>
       {top && top.includes(':') && en ? (
         <DetailRoute key={top} top={top} races={races} list={en.list} onBack={() => setStack((s) => s.slice(0, -1))} />
