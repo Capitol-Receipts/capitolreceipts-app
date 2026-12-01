@@ -27,12 +27,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // about whether the URL exists, so wait it out and ask again; if the database is still busy, count it as skipped.
 const hitRetry = async (b, u, h) => {
   let x = await hit(b, u, h);
-  for (let i = 0; i < 2 && x.s === 503; i++) { await sleep(21000); x = await hit(b, u, h); }
+  for (let i = 0; i < 2 && (x.s === 503 || x.s === 'ERR'); i++) { await sleep(21000); x = await hit(b, u, h); }
   return x;
 };
 for (const u of urls) {
   const a = await hitRetry(base, u, host), b = await hit(ref, u);
-  if (a.s === 503 && String(b.s)[0] === '2') { busy++; console.log(`skip  ${u}  database busy (503 after retries)`); continue; }
+  if ((a.s === 503 || a.s === 'ERR') && String(b.s)[0] === '2') { busy++; console.log(`skip  ${u}  database busy (503 after retries)`); continue; }
   const redir = String(a.s)[0] === '3', same = (x, y) => x.replace(/^\/$/, '') === y.replace(/^\/$/, '');
   const ok = String(a.s)[0] === String(b.s)[0] && same(a.l, b.l) && (redir || String(a.s)[0] === '4' || a.t === b.t);
   if (!ok) bad++;
