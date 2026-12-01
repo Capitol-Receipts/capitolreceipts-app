@@ -28,6 +28,14 @@ jobs:
       - run: pnpm test
       - run: pnpm run typecheck
       - run: pnpm run build
+      # readable stack traces: upload source maps under this commit's release (the same id the app reports as its release)
+      - name: Upload source maps to Sentry
+        if: github.ref == 'refs/heads/main'
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          if [ -z "$SENTRY_AUTH_TOKEN" ]; then echo "::notice::Skipped: add the SENTRY_AUTH_TOKEN secret to upload source maps"; exit 0; fi
+          npx -y @sentry/cli@2 sourcemaps upload --org squared-away-labs --project capitol-receipts --release "${{ github.sha }}" apps/web/.next/static || true
       # every sampled public URL must answer the same as production (status, redirect target, content type)
       - name: Public URLs unchanged
         run: |
