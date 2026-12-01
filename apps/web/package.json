@@ -13,6 +13,7 @@
     "@cr/shared": "workspace:*",
     "@resvg/resvg-js": "^2.6.2",
     "@sentry/node": "^11.11.0",
+    "@supabase/supabase-js": "2.75.0",
     "next": "15.5.29",
     "react": "19.1.1",
     "react-dom": "19.1.1",

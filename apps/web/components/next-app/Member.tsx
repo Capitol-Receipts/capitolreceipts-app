@@ -1,3 +1,4 @@
+import { useAuth } from '../../lib/next-app/auth';
 import { Fragment, ReactNode, useEffect, useMemo, useState } from 'react';
 import { dbGet } from '../../lib/next-app/db';
 import { fmtISO, fmtUS } from '../../lib/next-app/format';
@@ -61,7 +62,7 @@ export default function Member({ m0, list, POOL, asOf, races, onBack }: Props) {
   const [career, setCareer] = useState<Mem | null>(null);
   const [lv, setLv] = useState<{ n: number }[] | null>(null);
   const [periods, setPeriods] = useState('');
-  const [following, setFollowing] = useState<string[]>(() => store.get('following', [] as string[]));
+  const auth = useAuth(); const following = auth.following;
   useEffect(() => {
     let live = true;
     setFull(null); setLv(null); setCareer(null);
@@ -101,7 +102,7 @@ export default function Member({ m0, list, POOL, asOf, races, onBack }: Props) {
   const lobTop = lv && lv[0] ? lv[0].n : 0;
   const a = asOf || {};
   const votesThru = a.votes ? fmtISO(a.votes) : null, fec = a.fec ? fmtUS(a.fec) : null, ptr = a.ptr ? fmtISO(a.ptr) : null;
-  const toggleFollow = () => { const n = on ? following.filter((x) => x !== m.id) : [...following, m.id]; setFollowing(n); store.set('following', n); };
+  const toggleFollow = () => auth.toggleFollow(m.id);
 
   return (
     <div id="app" role="main" tabIndex={-1}>

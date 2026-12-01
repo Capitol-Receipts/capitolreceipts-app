@@ -1,0 +1,63 @@
+'use client';
+import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { store } from './store';
+
+const SB = { url: 'https://hxgckcriehvrolwnabpd.supabase.co', key: 'sb_publishable_jiwF5q1sFMuaGXLKg6FKAQ_3rCjcZ1J' };
+export type AuthMode = 'in' | 'up' | 'reset';
+type Ctx = {
+  user: User | null; ready: boolean; following: string[]; home: string;
+  toggleFollow: (id: string) => void; isFollowing: (id: string) => boolean;
+  askSignIn: (mode?: AuthMode, why?: string) => void; signOut: () => Promise<void>;
+  client: SupabaseClient | null; sheet: { mode: AuthMode; why?: string } | null; closeSheet: () => void; setMode: (m: AuthMode) => void;
+};
+const C = createContext<Ctx>({ user: null, ready: false, following: [], home: '', toggleFollow: () => {}, isFollowing: () => false, askSignIn: () => {}, signOut: async () => {}, client: null, sheet: null, closeSheet: () => {}, setMode: () => {} });
+export const useAuth = () => useContext(C);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [client, setClient] = useState<SupabaseClient | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [ready, setReady] = useState(false);
+  const [following, setFollowing] = useState<string[]>([]);
+  const [home, setHome] = useState('');
+  const [sheet, setSheet] = useState<Ctx['sheet']>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const stateRef = useRef({ following: [] as string[], home: '' });
+  stateRef.current = { following, home };
+
+  useEffect(() => {
+    const c = createClient(SB.url, SB.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'cr_auth', detectSessionInUrl: true } });
+    setClient(c);
+    const load = async (u: User | null) => {
+      setUser(u);
+      if (!u) { setFollowing([]); setHome(''); return; }
+      const r = await c.from('user_prefs').select('zip,home,dist,following').eq('user_id', u.id).maybeSingle();
+      const local = store.get('following', [] as string[]);
+      const merged = Array.from(new Set([...(r.data?.following || []), ...local]));
+      setFollowing(merged); setHome(r.data?.home || store.get('home', ''));
+      if (local.length) { store.set('following', []); c.from('user_prefs').upsert({ user_id: u.id, following: merged, home: r.data?.home || null, zip: r.data?.zip || null, dist: r.data?.dist || null, updated_at: new Date().toISOString() }).then(() => {}); }
+    };
+    c.auth.getSession().then(({ data }) => load(data.session?.user || null)).finally(() => setReady(true));
+    const { data: sub } = c.auth.onAuthStateChange((_e, s) => { const u = s?.user || null; setUser((p) => (p?.id === u?.id ? p : u)); if ((u?.id) !== undefined) load(u); else load(null); });
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  const save = useCallback((next: string[]) => {
+    if (!client || !user) return;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => { client.from('user_prefs').upsert({ user_id: user.id, following: next, home: stateRef.current.home || null, updated_at: new Date().toISOString() }).then(() => {}); }, 400);
+  }, [client, user]);
+
+  const askSignIn = useCallback((mode: AuthMode = 'in', why?: string) => setSheet({ mode, why }), []);
+  const toggleFollow = useCallback((id: string) => {
+    if (!user) { setSheet({ mode: 'in', why: 'Sign in to follow people. You’ll see everyone you follow in one place, on any device.' }); return; }
+    const next = stateRef.current.following.includes(id) ? stateRef.current.following.filter((x) => x !== id) : [...stateRef.current.following, id];
+    setFollowing(next); save(next);
+  }, [user, save]);
+  const value = useMemo<Ctx>(() => ({
+    user, ready, following, home, toggleFollow, isFollowing: (id) => following.includes(id), askSignIn, client,
+    signOut: async () => { await client?.auth.signOut(); setUser(null); setFollowing([]); },
+    sheet, closeSheet: () => setSheet(null), setMode: (mode) => setSheet((s) => (s ? { ...s, mode } : s)),
+  }), [user, ready, following, home, toggleFollow, askSignIn, client, sheet]);
+  return <C.Provider value={value}>{children}</C.Provider>;
+}

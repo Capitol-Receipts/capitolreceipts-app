@@ -14,6 +14,9 @@ import { store } from '../../lib/next-app/store';
 import { M, ord, Race, Cand, candImg, daysToElection, initials, lastName, leadPair, pc, raceName, pviText, resShort, resTagText, splitOf, toWatch } from '../../lib/next-app/elections';
 import DetailRoute from './Routes';
 import { Drawer } from './Drawer';
+import { AuthProvider } from '../../lib/next-app/auth';
+import { AuthSheet } from './AuthSheet';
+import { MyRepsPage, AccountPage } from './Account';
 import { NAVINIT } from './navinit';
 
 /* React version of the app, built to look identical to the current one. It reuses the same CSS files and class names,
@@ -242,7 +245,9 @@ function Search({ data, q, setQ }: { data: Data | null; q: string; setQ: (v: str
   );
 }
 
-export default function NextApp() {
+export default function NextApp() { return <AuthProvider><NextAppInner /><AuthSheet /></AuthProvider>; }
+
+function NextAppInner() {
   const data = useData();
   const [tab, setTab] = useState('home');
   const [stack, setStack] = useState<string[]>([]);
@@ -261,7 +266,8 @@ export default function NextApp() {
     const i = g.indexOf(':'); const k = i < 0 ? g : g.slice(0, i), v = i < 0 ? '' : g.slice(i + 1);
     for (const x of Object.keys(NAVINIT)) delete (NAVINIT as Record<string, string | undefined>)[x];
     const toSearch = (sc: string) => { setStack([]); setTab('search'); setQ(''); setScopeS(sc); setNavKey((n) => n + 1); window.scrollTo(0, 0); };
-    if (k === 'home' || k === 'following' || k === 'more') { setStack([]); setTab('home'); setScopeS('All'); setQ(''); window.scrollTo(0, 0); }
+    if (k === 'following' || k === 'more') { setStack([]); setTab(k); setScopeS('All'); setQ(''); window.scrollTo(0, 0); }
+    else if (k === 'home') { setStack([]); setTab('home'); setScopeS('All'); setQ(''); window.scrollTo(0, 0); }
     else if (k === 'search') { setStack([]); setTab('search'); setScopeS('All'); setQ(''); window.scrollTo(0, 0); setTimeout(() => document.getElementById('q')?.focus(), 50); }
     else if (k === 'f') toSearch(v);
     else if (k === 'rank') { NAVINIT.msort = v; toSearch('Congress'); }
@@ -289,7 +295,7 @@ export default function NextApp() {
         <Member key={m0.id} m0={m0} list={en.list} POOL={en.POOL} asOf={data?.asOfAll || null} races={races} onBack={() => setStack((s) => s.slice(0, -1))} />
       ) : (
         <div id="app" role="main" tabIndex={-1}>
-          {scope !== 'All' && (tab === 'search' || tab === 'home') && en ? <div className="wrap"><SearchBar withMenu q={q} setQ={setQ} /><Explore key={navKey} scope={scope} list={en.list} q={q} /></div> : tab === 'stockstab' && !q.trim() ? (en ? <Stocks list={en.list} onBack={() => setTab('home')} /> : null) : tab === 'rankhub' && !q.trim() ? (en ? <Rankings list={en.list} onBack={() => setTab('home')} /> : null) : q.trim() ? (
+          {scope !== 'All' && (tab === 'search' || tab === 'home') && en ? <div className="wrap"><SearchBar withMenu q={q} setQ={setQ} /><Explore key={navKey} scope={scope} list={en.list} q={q} /></div> : (tab === 'following' || tab === 'more') && !q.trim() ? (en ? (tab === 'more' ? <AccountPage /> : <MyRepsPage list={en.list} />) : null) : tab === 'stockstab' && !q.trim() ? (en ? <Stocks list={en.list} onBack={() => setTab('home')} /> : null) : tab === 'rankhub' && !q.trim() ? (en ? <Rankings list={en.list} onBack={() => setTab('home')} /> : null) : q.trim() ? (
             <div className="wrap"><SearchBar withMenu={tab === 'search'} q={q} setQ={setQ} />{en && <Results q={q} list={en.list} />}</div>
           ) : tab === 'search' ? <Search data={data} q={q} setQ={setQ} /> : <Home data={data} q={q} setQ={setQ} />}
         </div>
@@ -298,7 +304,7 @@ export default function NextApp() {
       <nav className="tabbar" aria-label="Main">
         <div className="in" id="tabbar">
           {TABS.map(([k, l]) => (
-            <button key={k} aria-current={k === tab && !m0 ? 'page' : 'false'} onClick={() => { if (k === 'home' || k === 'search' || k === 'rankhub' || k === 'stockstab') { setStack([]); setTab(k); if (k === 'home' || k === 'search') setScopeS('All'); window.scrollTo(0, 0); } }}><Icon n={'tab_' + k} />{l}</button>
+            <button key={k} aria-current={k === tab && !m0 ? 'page' : 'false'} onClick={() => { if (k === 'menu') { setMenu(true); return; } if (k === 'home' || k === 'search' || k === 'rankhub' || k === 'stockstab') { setStack([]); setTab(k); if (k === 'home' || k === 'search') setScopeS('All'); window.scrollTo(0, 0); } }}><Icon n={'tab_' + k} />{l}</button>
           ))}
         </div>
       </nav>
