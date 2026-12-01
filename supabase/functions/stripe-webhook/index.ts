@@ -204,11 +204,24 @@ async function gaEventFor(db: DB, ev: any): Promise<{ sub: any; userId: string |
   return null;
 }
 
+// PostHog (shared project): trial_started, subscribed and subscription_canceled from the server, identified as
+// "capitol-receipts:<user id>". No emails or names are sent.
+const PH_KEY = "phc_n8UZg3Q74nLoh4pjBwyuPyBnYh5peYuVQbZHn8MsrQF4";
+const PH_EVENT: Record<string, string> = { trial_start: "trial_started", cancel_subscription: "subscription_canceled" };
+async function ph(e: { userId: string | null; name: string; params: Record<string, unknown> }, at: number) {
+  const name = e.name === "purchase" ? (e.params.purchase_type === "new" ? "subscribed" : null) : PH_EVENT[e.name] || null;
+  if (!name || !e.userId) return;
+  await fetch("https://us.i.posthog.com/capture/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+    api_key: PH_KEY, event: name, distinct_id: "capitol-receipts:" + e.userId, timestamp: new Date(at * 1000).toISOString(),
+    properties: { app: "capitol-receipts", platform: "web", plan: e.params.plan, source: "stripe", $process_person_profile: false } }) }).catch(() => {});
+}
+
 async function ga(db: DB, ev: any) {
-  if (!GA_SECRET) return "ga off";
   try {
     const e = await gaEventFor(db, ev);
     if (!e) return "no ga event";
+    await ph(e, ev.created || Math.floor(Date.now() / 1000));
+    if (!GA_SECRET) return "ga off";
     const md = e.sub?.metadata || ev.data.object?.metadata || {};
     // GA needs a visitor id; if checkout didn't pass one, use a stable stand-in so the event still counts
     const cid = md.ga_cid || (e.userId ? `cr.${e.userId}` : `cr.${ev.id}`);

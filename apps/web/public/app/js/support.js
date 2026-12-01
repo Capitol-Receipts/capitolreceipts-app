@@ -34,6 +34,7 @@ async function helpSubmit(){
     if(!r.ok||!j.ok)throw new Error(j.error||'');
     $('#helpform').innerHTML=`<p class="authwhy"><b>Thanks, we got it.</b> Your reference is ${esc(j.ref||'')}. We’ll reply to ${esc(email)}, usually within one business day.</p>`;
     try{gtag('event','support_request',{topic:$('#htopic')?.value})}catch(e){}
+    try{window.__track&&window.__track('feedback_sent',{topic:$('#htopic')?.value||''})}catch(e){}
   }catch(e){out.className='amsg';out.textContent=e.message||'That didn’t go through. Try again in a moment.';if(btn)btn.disabled=false}
 }
 const _moreHelp=more;

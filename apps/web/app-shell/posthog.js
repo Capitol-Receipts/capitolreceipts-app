@@ -1,4 +1,4 @@
-window.__PH={key:"phc_n8UZg3Q74nLoh4pjBwyuPyBnYh5peYuVQbZHn8MsrQF4",app:"capitolreceipts"};
+window.__PH={key:"phc_n8UZg3Q74nLoh4pjBwyuPyBnYh5peYuVQbZHn8MsrQF4",app:"capitol-receipts"};
 /* Product analytics. Sends page views to the shared PostHog project with a few lines of code instead of
    the full SDK. Off until a key is set. Tags every event with app and platform. Anonymous random id kept
    on this device only; no cookies, no emails, no names. Call window.__track(name, props) for named events. */

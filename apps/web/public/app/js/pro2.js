@@ -154,6 +154,7 @@ alertSheet=function(){
 /* ---------- Pro page additions ---------- */
 const _proPage1=proPage;
 proPage=function(){
+  try{if(window.__track&&!window.__paywallSeen){window.__paywallSeen=1;window.__track('paywall_viewed',{surface:'pro_page'})}}catch(e){}
   const tools=`<section class="sec"><div class="sh"><h2>Pro tools</h2></div><div class="group">
     <button class="row plain" data-goperf style="grid-template-columns:auto 1fr auto"><span class="pfi sm">${PI.chart}</span><span><span class="t">Who beats the market?</span><br><span class="s">Every member’s stock picks vs the S&amp;P 500</span></span>${chev}</button>
     <button class="row plain" data-gomystocks style="grid-template-columns:auto 1fr auto"><span class="pfi sm">${PI.bag}</span><span><span class="t">Your stocks in Congress</span><br><span class="s">Who trades the stocks you own</span></span>${chev}</button></div></section>`;

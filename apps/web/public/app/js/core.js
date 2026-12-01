@@ -406,6 +406,7 @@ function billSheet(b){
    ${typ?`<div class="group" style="margin-top:14px"><a class="row plain" style="grid-template-columns:1fr auto" href="https://www.congress.gov/bill/119th-congress/${typ}/${cong[2]}" target="_blank" rel="noopener"><span>Full bill on Congress.gov</span>${chev}</a></div>`:''}`);
 }
 function shareSheet(){
+  try{window.__track&&window.__track('invite_sent',{via:'share_sheet'})}catch(e){}
   const id=S.stack.at(-1);
   if(byId[id]){const m=byId[id];
     const lines=[['Votes missed',pct(m.missed,1)],['Voted with own party',pct(m.unity,1)],['Raised 2025–26',m.money?M(m.money.rec):'—'],['From small donors',pct(m.smallShare)],['Stock trades since 2025',String(m.tradeN)],['Ex-staff now lobbying',String(m.revN)]];

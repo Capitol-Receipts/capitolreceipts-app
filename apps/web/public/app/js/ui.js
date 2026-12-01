@@ -302,7 +302,7 @@ function render(){
   $('#app').innerHTML=cur?(cur==='compare'?comparePage():cur.startsWith('hp:')?pastProfile(HP[cur.slice(3)]||HC[cur.slice(3)]):cur.startsWith('ha:')?appProfile(HA[cur.slice(3)]):cur.startsWith('bill:')?billPage(cur.slice(5)):cur.startsWith('party:')?partyPage(cur.slice(6)):byId[cur]?memberProfile(byId[cur]):nomById[cur]?nomProfile(nomById[cur]):`<div class="wrap"><div class="empty" style="padding-top:calc(var(--navh) + 24px)">Loading…</div></div>`):{home,search:searchScreen,following,more}[S.tab]();
   $('#tabbar').innerHTML=TABS2.map(([k,l,svg])=>`<button data-tab="${k}" aria-current="${k===S.tab?'page':'false'}">${svg}${l}</button>`).join('');
   const qi=$('#q');if(qi){qi.addEventListener('input',e=>{S.q=e.target.value;S.limit=60;const pos=qi.selectionStart;render();const n=$('#q');n.focus();n.setSelectionRange(pos,pos)});if(S.focusSearch){qi.focus();S.focusSearch=false}}
-  document.querySelectorAll('#home').forEach(hs=>hs.addEventListener('change',e=>{S.home=e.target.value;S.dist=null;S.zip='';store.set('home',S.home);store.set('dist',null);store.set('zip','');render()}));
+  document.querySelectorAll('#home').forEach(hs=>hs.addEventListener('change',e=>{if(e.target.value&&!S.home&&window.__track)window.__track('onboarding_completed',{step:'home_state'});S.home=e.target.value;S.dist=null;S.zip='';store.set('home',S.home);store.set('dist',null);store.set('zip','');render()}));
   const zi=$('#zip');if(zi){zi.addEventListener('input',e=>{const v=e.target.value.replace(/\D/g,'').slice(0,5);e.target.value=v;const m=$('#zipmsg');if(m)m.textContent='';if(v.length===5)setZip(v)});zi.addEventListener('keydown',e=>{if(e.key==='Enter'){const v=zi.value.replace(/\D/g,'');if(v.length===5)setZip(v)}})}
   const ms=$('#msort');if(ms)ms.addEventListener('change',e=>{S.msort=e.target.value;S.mdir=null;S.limit=60;render()});
   const hs=$('#hsort');if(hs)hs.addEventListener('change',e=>{S.hsort=e.target.value;S.hdir=null;S.limit=60;render()});
@@ -352,7 +352,7 @@ document.addEventListener('click',e=>{
   if(g('[data-more]')){S.limit+=100;render();return}
   if(g('[data-tmore]')){S.tlimit=(S.tlimit||15)+40;topicSheet('stocks');return}
   if(g('[data-rmore]')){S.rlimit=999;topicSheet('influence');return}
-  if(el=g('[data-follow]')){const id=el.dataset.follow;if(S.following.has(id))S.following.delete(id);else{S.following.add(id);if(window.__track)window.__track('key_action',{action:'follow'})}store.set('following',[...S.following]);render();return}
+  if(el=g('[data-follow]')){const id=el.dataset.follow;if(S.following.has(id))S.following.delete(id);else{S.following.add(id);if(window.__track){window.__track('key_action',{action:'follow'});try{if(!localStorage.getItem('cr_activated')){localStorage.setItem('cr_activated','1');window.__track('activated',{via:'follow'})}}catch(e){}}}store.set('following',[...S.following]);render();return}
   if(g('[data-share]')){shareSheet();return}
   if(g('[data-how]')){howSheet();return}
   if(g('[data-sources]')){sourcesSheet();return}
