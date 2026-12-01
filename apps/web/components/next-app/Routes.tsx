@@ -1,3 +1,4 @@
+import { LeadersPage } from './Leaders';
 import { ProPage, RadarPage, PerfPage, MyStocksPage } from './Pro';
 import { ExecTradesPage, ExecTradesOne } from './Detail11';
 import { Shell } from './Detail9';
@@ -58,6 +59,7 @@ export default function DetailRoute({ top, list, onBack, races }: { top: string;
     case 'radar': return <RadarPage env={env} />;
     case 'perf': return <PerfPage env={env} />;
     case 'mystocks': return <MyStocksPage env={env} />;
+    case 'leaders': return <LeadersPage mode={id} env={env} />;
     case 'eth': return <EthicsPage id={id} env={env} />;
     default: return <NotFound onBack={onBack} />;
   }
