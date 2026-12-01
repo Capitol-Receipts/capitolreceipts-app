@@ -2,7 +2,12 @@
   "name": "@cr/web",
   "private": true,
   "description": "app.capitolreceipts.com and admin.capitolreceipts.com on Next.js. The app itself is still the static files in public/; the API handlers in api/ are unchanged.",
-  "scripts": { "dev": "next dev", "build": "next build", "start": "next start", "typecheck": "tsc -p . --noEmit" },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc -p . --noEmit"
+  },
   "dependencies": {
     "@cr/config": "workspace:*",
     "@cr/shared": "workspace:*",
@@ -11,7 +16,12 @@
     "next": "15.5.29",
     "react": "19.1.1",
     "react-dom": "19.1.1",
-    "satori": "^0.12.2"
+    "satori": "^0.12.2",
+    "zod": "3.25.76"
   },
-  "devDependencies": { "@types/node": "^22", "@types/react": "^19", "typescript": "5.9.3" }
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "typescript": "5.9.3"
+  }
 }

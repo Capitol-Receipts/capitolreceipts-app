@@ -5,6 +5,7 @@ const dir = new URL('.', import.meta.url).pathname;
 /** @type {import('next').NextConfig} */
 export default {
   ...nextRoutes(dir), // every URL, header and redirect from routes.json (the old vercel.json)
+  transpilePackages: ['@cr/shared'],
   poweredByHeader: false,
   reactStrictMode: true,
   // files the API reads from disk at run time

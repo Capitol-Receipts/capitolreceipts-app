@@ -10,7 +10,10 @@
     "typecheck": "tsc -p . --noEmit"
   },
   "devDependencies": {
-    "typescript": "5.9.3",
-    "@cr/config": "workspace:*"
+    "@cr/config": "workspace:*",
+    "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "zod": "3.25.76"
   }
 }
