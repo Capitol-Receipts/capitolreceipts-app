@@ -284,8 +284,9 @@ function NextAppInner() {
     else if (['pro', 'radar', 'perf', 'mystocks'].includes(k)) { setTab('search'); setScopeS('All'); setQ(''); setStack([k + ':page']); window.scrollTo(0, 0); }
     else if (k === 'signin') auth.askSignIn('in');
     else if (k === 'stocks') { setStack([]); setTab('stockstab'); setQ(''); window.scrollTo(0, 0); }
-    else if (['elections', 'committees', 'lobbying', 'industries', 'judges', 'caucuses', 'ethics', 'ogroups'].includes(k)) { setTab('search'); setScopeS('All'); setQ(''); setStack([k + ':list']); window.scrollTo(0, 0); }
+    else if (['elections', 'committees', 'lobbying', 'industries', 'judges', 'caucuses', 'ethics', 'ogroups', 'pacs', 'companies'].includes(k)) { setTab('search'); setScopeS('All'); setQ(''); setStack([k + ':list']); window.scrollTo(0, 0); }
     else if (k === 'leaders') { setTab('search'); setScopeS('All'); setQ(''); setStack(['leaders:' + (v || 'wh')]); window.scrollTo(0, 0); }
+    else if (k === 'how' || k === 'sources') { setTab('search'); setScopeS('All'); setQ(''); setStack([k + ':page']); window.scrollTo(0, 0); }
     else if (k === 'xtr') { setTab('search'); setScopeS('All'); setQ(''); setStack(['xtr:list']); window.scrollTo(0, 0); }
     else if (k === 'compare') { setTab('search'); setScopeS('All'); setQ(''); setStack(['compare:list']); window.scrollTo(0, 0); }
     else if (k === 'bills') { NAVINIT.bmode = v === 'search' ? 'laws' : v; setTab('search'); setScopeS('All'); setQ(''); setNavKey((n) => n + 1); setStack(['bills:list']); window.scrollTo(0, 0); }
