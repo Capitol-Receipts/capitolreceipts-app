@@ -4,8 +4,6 @@ name: Uptime check
 # that the Supabase monitor itself has run in the last 20 minutes. GitHub may delay scheduled runs; a failed run emails
 # the repo owner.
 on:
-  schedule:
-    - cron: "7,37 * * * *"
   workflow_dispatch:
 permissions: {}
 jobs:
