@@ -1,0 +1,91 @@
+name: Daily database backup
+
+# Squared Away Labs standard, section 11: a daily backup and a restore that is actually tested.
+#
+# Every night this job:
+#   1. dumps the production database (roles, schema, data) with the Supabase CLI,
+#   2. restores that dump into a brand-new local Supabase inside the runner,
+#   3. checks that the restored copy has the same row count as production for bills,
+#   4. encrypts the dump and keeps it as a GitHub artifact for 90 days (off-site from Supabase).
+#
+# So every green run is a tested restore. A red run means there is no good backup for that day:
+# treat it as urgent.
+#
+# Secrets it needs (Settings › Secrets and variables › Actions):
+#   SUPABASE_DB_URL     Supabase dashboard › Connect › Session pooler URI, with the database password filled in
+#   BACKUP_PASSPHRASE   any long random phrase; keep a copy in the password manager, it is needed to open a backup
+#
+# To open a backup: download the artifact, then
+#   gpg --batch --passphrase "$BACKUP_PASSPHRASE" -d backup.tar.gz.gpg | tar xz
+
+on:
+  schedule:
+    - cron: "41 6 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      KEY_TABLE: bills
+    steps:
+      - name: Secrets are set
+        run: |
+          missing=0
+          [ -n "$DB_URL" ] || { echo "::error::SUPABASE_DB_URL is not set. See the top of this file."; missing=1; }
+          [ -n "$PASSPHRASE" ] || { echo "::error::BACKUP_PASSPHRASE is not set. See the top of this file."; missing=1; }
+          exit $missing
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Dump production
+        run: |
+          mkdir -p dump
+          supabase db dump --db-url "$DB_URL" --role-only -f dump/roles.sql
+          supabase db dump --db-url "$DB_URL" -f dump/schema.sql
+          supabase db dump --db-url "$DB_URL" --data-only --use-copy -f dump/data.sql
+          ls -l dump
+          for f in dump/schema.sql dump/data.sql; do
+            [ "$(wc -c < "$f")" -gt 1000 ] || { echo "::error::$f is almost empty"; exit 1; }
+          done
+          psql "$DB_URL" -Atc "select count(*) from public.$KEY_TABLE" > dump/expected_count.txt
+          echo "Production $KEY_TABLE rows: $(cat dump/expected_count.txt)"
+
+      - name: Restore into a fresh Supabase
+        run: |
+          mkdir restore && cd restore
+          supabase init --force > /dev/null
+          supabase db start
+          LOCAL=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          psql "$LOCAL" --single-transaction -v ON_ERROR_STOP=1 \
+            -f ../dump/roles.sql \
+            -f ../dump/schema.sql \
+            -c 'SET session_replication_role = replica' \
+            -f ../dump/data.sql
+          got=$(psql "$LOCAL" -Atc "select count(*) from public.$KEY_TABLE")
+          want=$(cat ../dump/expected_count.txt)
+          echo "Restored $KEY_TABLE rows: $got (production: $want)"
+          [ "$got" = "$want" ] || { echo "::error::Restore mismatch on $KEY_TABLE: $got restored, $want in production"; exit 1; }
+          echo "Tables restored: $(psql "$LOCAL" -Atc "select count(*) from pg_tables where schemaname='public'")"
+          supabase stop --no-backup
+
+      - name: Encrypt
+        run: |
+          tar czf backup.tar.gz dump
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$PASSPHRASE" --symmetric --cipher-algo AES256 -o backup.tar.gz.gpg backup.tar.gz
+          rm -rf dump backup.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Capitol Receipts-db-${{ github.run_id }}
+          path: backup.tar.gz.gpg
+          retention-days: 90
