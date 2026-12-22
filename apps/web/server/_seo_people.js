@@ -11,6 +11,19 @@ const abbr = m => m.chamber === 'Senate' ? 'Sen.' : (m.delegate ? 'Del.' : 'Rep.
 const seat = m => m.chamber === 'Senate' ? `${m.party}-${m.state}` : `${m.party}-${m.state}${m.district ? '-' + m.district : '-AL'}`;
 const distName = (st, d) => +d ? `${ST[st] || st}'s ${ord(+d)} District` : `${ST[st] || st}${['DC', 'PR', 'GU', 'VI', 'AS', 'MP'].includes(st) ? '' : ' (at large)'}`;
 const raceIdFor = m => m.chamber === 'Senate' ? `S-${m.state}` : `H-${m.state}-${String(+m.district || 0).padStart(2, '0')}`;
+// Canonical race slug matches the race page and sitemap: "2026 " plus the race name built from the id.
+const raceBits = id => {
+  const raw = String(id || ''), sp = raw.endsWith('-SP'), base = sp ? raw.slice(0, -3) : raw;
+  let m = base.match(/^S-([A-Z]{2})$/); if (m) return { st: m[1], o: 'S', d: 0, sp };
+  m = base.match(/^H-([A-Z]{2})-(\d{1,2})$/); if (m) return { st: m[1], o: 'H', d: +m[2], sp };
+  return null;
+};
+const raceNameFromId = id => {
+  const r = raceBits(id); if (!r) return '';
+  const st = ST[r.st] || r.st;
+  return r.o === 'S' ? `${st} Senate race${r.sp ? ' (special)' : ''}` : `${distName(r.st, r.d)} House race${r.sp ? ' (special)' : ''}`;
+};
+const racePath = id => P('race', id, raceNameFromId(id) ? '2026 ' + raceNameFromId(id) : '');
 
 /* ---------------- current member ---------------- */
 async function member(id) {
@@ -21,19 +34,22 @@ async function member(id) {
   const pacNames = (d.pacs || []).slice(0, 10).map(p => p[0]);
   const ticks = ((d.tradeStats || {}).ticks || []).map(t => t[0]).slice(0, 12);
   const recentIds = (d.recent || []).map(r => r[0]);
-  const [ex, car, photo, comms, cauc, races, pacs, cos, rcs] = await Promise.all([
+  const [ex, car, photo, comms, cauc, races, pacs, cos, rcs, stocks] = await Promise.all([
     one(`member_extras?id=eq.${encodeURIComponent(id)}&select=data`),
     one(`careers?id=eq.${encodeURIComponent(id)}&select=light,detail`),
     one(`photos?id=eq.${encodeURIComponent(id)}&select=img`),
     COMMITTEES(), CAUCUSES(),
     q(`races?select=id,data->status,data->sp&id=${inList(raceIds)}`),
-    pacNames.length ? q(`pacs?select=id,name,light->>fn&name=${inList(pacNames)}`) : [],
+    pacNames.length ? q(`pacs?select=id,name,light,detail&name=${inList(pacNames)}`) : [],
     ticks.length ? q(`companies?select=id,name,tickers&tickers=ov.${encodeURIComponent('{' + ticks.join(',') + '}')}`) : [],
     recentIds.length ? q(`roll_calls?select=id,voted_on,question,result,bill,data->>s&id=${inList(recentIds)}`) : [],
+    ticks.length ? require('./_seo_stocks').DATA().catch(() => ({ S: {} })) : { S: {} },
   ]);
   const x = (ex && ex.data) || {}, f = d.money || {};
-  const pacId = Object.fromEntries(pacs.map(p => [p.name, p.id])), pacFn = Object.fromEntries(pacs.map(p => [p.name, p.fn || p.name]));
+  const pacNm = p => { const x = { ...(p.light || {}), ...(p.detail || {}) }; return x.fn || p.name || x.n; };
+  const pacId = Object.fromEntries(pacs.map(p => [p.name, p.id])), pacFn = Object.fromEntries(pacs.map(p => [p.name, pacNm(p)]));
   const coByTick = {}; cos.forEach(c => (c.tickers || []).forEach(t => coByTick[t] = c));
+  const stockNm = tk => (stocks.S[tk] && stocks.S[tk].name) || (coByTick[tk] && coByTick[tk].name) || '';
   const rcBy = Object.fromEntries(rcs.map(r => [r.id, r]));
   const myComms = comms.rows.filter(c => (c.data.mem || []).some(r => r[0] === id)).map(c => [c, (c.data.mem.find(r => r[0] === id) || [])[1]]);
   const myCauc = cauc.filter(c => (c.data.members || []).includes(id));
@@ -62,13 +78,13 @@ ${(d.pacs || []).length ? `<h3>Top PACs</h3>${rows((d.pacs || []).slice(0, 10).m
 ${(d.employers || []).length ? `<h3>Top employers of donors</h3>${rows((d.employers || []).slice(0, 8).map(e => [esc(e[0]), money(e[1])]), 5)}` : ''}
 <p>${f.thru ? `FEC reports through ${date(f.thru)}.` : ''} ${a('https://www.fec.gov/data/candidate/' + (d.fecId || '') + '/', 'FEC filings')}</p>` : '')}
 ${sec('Stock trades', sh ? `<p>${esc(d.last || d.name)} reported ${num(sh)} trades since January 2025${(d.tradeStats || {}).buys != null ? ` (${num(d.tradeStats.buys)} buys, ${num(d.tradeStats.sells)} sells)` : ''}${d.commTrades ? `, including ${num(d.commTrades)} in industries their committees oversee` : ''}.</p>
-${ticks.length ? `<h3>Most-traded stocks</h3>${cols(((d.tradeStats || {}).ticks || []).slice(0, 12).map(([tk, n]) => a(P('stock', tk, coByTick[tk] ? coByTick[tk].name : ''), coByTick[tk] ? `${coByTick[tk].name} (${tk})` : tk) + ` · ${n}`))}` : ''}
+${ticks.length ? `<h3>Most-traded stocks</h3>${cols(((d.tradeStats || {}).ticks || []).slice(0, 12).map(([tk, n]) => a(P('stock', tk, stockNm(tk)), stockNm(tk) ? `${stockNm(tk)} (${tk})` : tk) + ` · ${n}`))}` : ''}
 <h3>Latest trades</h3>${rows((d.trades || []).slice(0, 10).map(tr => [`${esc(date(tr[0]))} · ${esc(tr[1])} · ${tr[2] && coByTick[tr[2]] ? a(P('company', coByTick[tr[2]].id, coByTick[tr[2]].name), tr[3]) : esc(tr[3])}`, `${money(tr[4])}–${money(tr[5])}`]), 5)}` : (m.chamber === 'House' ? '<p>No stock trades reported since January 2025.</p>' : ''))}
 ${sec('Recent votes', recentIds.length ? rows([...(d.recent || [])].filter(r => rcBy[r[0]]).sort((x, y) => (x[2] === false ? 0 : 1) - (y[2] === false ? 0 : 1)).map(r => { const v = rcBy[r[0]]; return [`${a(P('vote', `119-${v.id[0]}-${v.id.slice(1)}`, v.s || v.question), clamp(v.s || v.question, 80))}<br><small>${esc(date(v.voted_on))} · ${esc(v.result)}</small>`, `<b>${esc(r[1])}</b>${r[2] === false ? '<br><small>against their party</small>' : ''}`]; }), 5) : '')}
 ${sec('Committees', myComms.length ? cols(myComms.map(([c, role]) => a(P('committee', c.id, c.name), c.name) + (role ? ` · ${esc(role)}` : ''))) : '')}
 ${sec('Caucuses', myCauc.length ? cols(myCauc.map(c => a(P('caucus', c.id, c.name), c.name))) : '')}
 ${sec('Bills sponsored', bl.n ? `<p>${esc(d.last || d.name)} has sponsored ${num(bl.n)} bills${bl.law ? `, and ${num(bl.law)} became law` : ''}.</p>${rows(sponsored.map(b => [a(P('bill', b[5], b[2]), `${b[1]}: ${clamp(b[2], 80)}`), esc(date(b[3]))]), 5)}` : '')}
-${sec('2026 election', races.length ? cols(races.map(r => a(P('race', r.id, ''), `${r.id.startsWith('S') ? `${ST[m.state]} Senate race` : `${distName(m.state, m.district)} House race`}${r.sp ? ' (special election)' : ''}`))) : '')}
+${sec('2026 election', races.length ? cols(races.map(r => a(racePath(r.id), `${r.id.startsWith('S') ? `${ST[m.state]} Senate race` : `${distName(m.state, m.district)} House race`}${r.sp ? ' (special election)' : ''}`))) : '')}
 ${sec('Former staff now lobbying', (d.revolving || []).length ? `<p>${num(d.revolving.length)} people who worked for ${esc(d.name)} are now registered lobbyists.</p>${rows(d.revolving.slice(0, 8).map(r => [esc(r[0]), esc(r[2] || '')]), 5)}` : '')}
 ${sec('Office spending', x.office && x.office.total ? `<p>${money(x.office.total)} spent on the office in ${esc(x.office.period)}, including ${money(x.office.staff)} on staff.</p>` : '')}
 ${sec('Earmarks', x.earmarks && x.earmarks.n ? `<p>Requested ${num(x.earmarks.n)} earmarks worth ${money(x.earmarks.t)}.</p>${rows((x.earmarks.items || []).slice(0, 10).map(e => [esc(e[1]), money(e[0])]), 5)}` : '')}
@@ -228,4 +244,4 @@ ${note('From the Federal Judicial Center’s biographical directory of federal j
   };
 }
 
-module.exports = { member, pastMember, appointee, nominee, judge, billKeyFromCode, billLabel, distName, raceIdFor, roleOf, seat };
+module.exports = { member, pastMember, appointee, nominee, judge, billKeyFromCode, billLabel, distName, raceIdFor, racePath, raceNameFromId, roleOf, seat };

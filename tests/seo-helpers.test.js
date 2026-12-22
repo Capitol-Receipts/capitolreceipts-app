@@ -27,3 +27,19 @@ test('P builds record paths', () => {
   assert.equal(P('stock', 'BRK.B', ''), '/stock/BRK.B');
   assert.equal(P('bill', '119/hr/1', 'One Big Beautiful Bill Act'), '/bill/119%2Fhr%2F1/one-big-beautiful-bill-act');
 });
+
+test('racePath matches the canonical race slug used by pages and sitemaps', () => {
+  const { racePath } = require('../apps/web/server/_seo_people.js');
+  assert.equal(racePath('H-CA-11'), '/race/H-CA-11/2026-californias-11th-district-house-race');
+  assert.equal(racePath('H-AK-00'), '/race/H-AK-00/2026-alaska-at-large-house-race');
+  assert.equal(racePath('S-AL'), '/race/S-AL/2026-alabama-senate-race');
+  assert.equal(racePath('S-FL-SP'), '/race/S-FL-SP/2026-florida-senate-race-special');
+});
+
+test('canonical person and stock slugs drop Voteview names and short company names', () => {
+  assert.equal(P('past-member', 'B000890', 'William Broomfield'), '/past-member/B000890/william-broomfield');
+  assert.notEqual(P('past-member', 'B000890', 'William S. Broomfield'), P('past-member', 'B000890', 'William Broomfield'));
+  assert.equal(P('stock', 'NVDA', 'NVIDIA Corporation'), '/stock/NVDA/nvidia-corporation');
+  assert.notEqual(P('stock', 'NVDA', 'NVIDIA'), P('stock', 'NVDA', 'NVIDIA Corporation'));
+  assert.equal(P('member', 'A000055', 'Robert B. Aderholt'), '/member/A000055/robert-b-aderholt');
+});
