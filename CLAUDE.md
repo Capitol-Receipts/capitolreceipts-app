@@ -25,7 +25,7 @@ Senate disclosures, Voteview, lobbying and ethics filings). B2C, free with a pai
 - **Supabase project:** `hxgckcriehvrolwnabpd`. Never point this app at any other project.
 - **Email from:** hello@capitolreceipts.com (Resend; DKIM present; DMARC is `p=none`)
 - **Stripe account:** Capitol Receipts (Pro product; prices found by lookup keys `pro_monthly_599` and `pro_yearly_3999` in `supabase/functions/billing`)
-- **RevenueCat project:** Capitol Receipts, entitlement `pro`, offering `default`; its webhook calls the `appstore-webhook` function (`REVENUECAT_WEBHOOK_AUTH`). iOS SDK key comes from `EXPO_PUBLIC_RC_IOS_KEY`; the Android key is not set yet
+- **RevenueCat project:** Capitol Receipts, entitlement `capitol_receipts_pro` (`entle3762b656e`), offering `default`; its webhook calls the `appstore-webhook` function (`REVENUECAT_WEBHOOK_AUTH`). iOS SDK key comes from `EXPO_PUBLIC_RC_IOS_KEY`; the Android key is not set yet
 - **PostHog `app` value:** `capitol-receipts`
 - **Supabase plan:** Free (not confirmed from here). **Backups:** backup workflow (`.github/workflows/backup.yml`, daily, restores into a fresh database and compares row counts; `SUPABASE_DB_URL` is already set, `BACKUP_PASSPHRASE` is needed). **Last test restore:** never
 - **Paying customers yet:** no (1 Stripe trial, 5 accounts), so no staging
@@ -41,7 +41,7 @@ Senate disclosures, Voteview, lobbying and ethics filings). B2C, free with a pai
 | Phone app is a WebView (Capacitor shell plus an Expo WebView app), not a native Expo Router app; no EAS project | Later: roadmap |
 | The app screens are plain JavaScript in `apps/web/public/app/js` inside a React shell; no `apps/admin` folder | Later: roadmap |
 | RevenueCat Android key is empty, so Pro can't be bought on Android yet | Later, with the Google Play listing |
-| `uptime-check` pg_cron job calls the `uptime` edge function out of the database | Later: roadmap (move to Vercel Cron) |
+| `uptime-check` pg_cron job calls the `uptime` edge function out of the database | Kept on purpose: it still runs and sends alerts when Vercel is down. `uptime-backup` on Vercel Cron watches it in return |
 | Edge functions fall back to `SUPABASE_SERVICE_ROLE_KEY` when `SUPABASE_SECRET_KEYS` is missing; the data loader uses the service-role key | Later: roadmap |
 | RLS test in CI is skipped unless `SUPABASE_DB_URL` reaches it (it is set; confirm it runs) | Check on the next CI run |
 | No Maestro tests | Later, with the native phone app |
@@ -51,6 +51,22 @@ Senate disclosures, Voteview, lobbying and ethics filings). B2C, free with a pai
 Already on the standard: pnpm and Turborepo, CI running lint, tests, Vitest, typecheck and build, Playwright,
 RLS on all 46 tables with an RLS test, Stripe and RevenueCat both writing `subscriptions`, Sentry, PostHog with
 `app`, GA4, uptime check every 5 minutes.
+
+## Scheduled jobs
+
+Each job has one scheduler, except where noted. Don't add a job to `apps/web/vercel.json` that pg_cron already runs.
+
+| Where | Job | When (UTC) |
+|---|---|---|
+| pg_cron | `uptime-check` (calls the `uptime` edge function) | every 5 minutes |
+| pg_cron | `capitolreceipts-daily-metrics` (fills `app_daily_metrics`) | 01:30 daily |
+| pg_cron | `pg-net-cleanup` | 03:17 daily |
+| Vercel Cron | `uptime-backup` | :07 and :37 every hour |
+| Vercel Cron | `function-alerts` (also in GitHub Actions) | :07 and :37 every hour |
+| Vercel Cron | `weekly-briefing` (also in GitHub Actions; each subscriber gets it once a week) | Fridays 20:30 |
+| Vercel Cron | `sitemap-warm` (also in GitHub Actions) | 06:07 and 18:07 daily |
+
+`app.capitolreceipts.com/api/health` answers 200 with `{ "ok": true }` when the web app is up. It does not check the database.
 
 ## Data model
 
@@ -63,7 +79,7 @@ follows and alert settings. Admin: `admins`, `admin_log`, `campaigns`, `roadmap_
 ## Plans and pricing
 
 - **Free:** every record.
-- **Pro:** $5.99 a month or $39.99 a year with a trial (alerts, follows, briefings). Entitlement `pro`.
+- **Pro:** $5.99 a month or $39.99 a year with a trial (alerts, follows, briefings). RevenueCat entitlement `capitol_receipts_pro`.
   Stripe prices by lookup key in `supabase/functions/billing/index.ts`; site copy in `apps/site/public`.
 
 ## Key events (PostHog)

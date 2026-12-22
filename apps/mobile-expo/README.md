@@ -16,4 +16,4 @@ eas submit --platform ios --latest              # sends it to App Store Connect 
 ```
 Not in this build yet: the home-screen widget (needs a native extension). The site hides nothing for it; the app just doesn't send widget data.
 
-Account settings (RevenueCat entitlement `pro`, offering `default`, webhook, APNs key, Team ID) are the same as in `apps/mobile/README.md`.
+Account settings (RevenueCat entitlement `capitol_receipts_pro`, offering `default`, webhook, APNs key, Team ID) are the same as in `apps/mobile/README.md`.

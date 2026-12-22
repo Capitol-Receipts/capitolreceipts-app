@@ -47,7 +47,7 @@ Icons and the launch screen come from `resources/` (`npm run assets` regenerates
 | RevenueCat webhook authorization value | Supabase secret `REVENUECAT_WEBHOOK_AUTH`, and the same value in RevenueCat › Integrations › Webhooks |
 | APNs key (.p8 file), its Key ID, your Team ID | Supabase secrets `APNS_KEY` (paste the whole .p8 text), `APNS_KEY_ID`, `APNS_TEAM_ID` |
 
-RevenueCat setup: entitlement `pro`; offering `default` with a Monthly and an Annual package pointing at the App Store
+RevenueCat setup: entitlement `capitol_receipts_pro`; offering `default` with a Monthly and an Annual package pointing at the App Store
 products `com.capitolreceipts.pro.monthly` and `com.capitolreceipts.pro.yearly`. Webhook URL:
 `https://hxgckcriehvrolwnabpd.supabase.co/functions/v1/appstore-webhook`. Purchases made in TestFlight and by Apple's
 reviewers are sandbox purchases; they unlock Pro for the account that made them, so Apple can test it.
@@ -129,7 +129,7 @@ passwords somewhere safe. Google holds the real app signing key (Play App Signin
 | 4 | Firebase console | Done Oct 26: Firebase added to the `capitol-receipts` project (Analytics off), Android app registered, `android/app/google-services.json` committed. Cloud Messaging API (V1) is on. |
 | 5 | Firebase › Project settings › Service accounts | Click **Generate new private key** (Firebase Admin SDK account). Paste the whole downloaded JSON as the Supabase secret `FCM_SERVICE_ACCOUNT`, then delete the file. Android push alerts start working; until then they go by email only. |
 | 6 | Play Console › Monetize › Subscriptions | Create `pro_monthly` ($5.99, monthly) and `pro_yearly` ($39.99, yearly), each with a 14-day free trial offer for new subscribers. |
-| 7 | RevenueCat | Add the Play Store app (needs a Google Cloud service account with Play Console financial access), attach both products to the `pro` entitlement and the `default` offering, and put the public key (`goog_...`) in `RC_ANDROID_KEY` in `app/js/native.js`. The webhook is the same one as iPhone; it records `play_store` purchases. |
+| 7 | RevenueCat | Add the Play Store app (needs a Google Cloud service account with Play Console financial access), attach both products to the `capitol_receipts_pro` entitlement and the `default` offering, and put the public key (`goog_...`) in `RC_ANDROID_KEY` in `app/js/native.js`. The webhook is the same one as iPhone; it records `play_store` purchases. |
 | 8 | Play Console › App content | Data safety form (answers below), content rating questionnaire, target audience (18+ is simplest), privacy policy URL `https://www.capitolreceipts.com/privacy`, account deletion URL `https://www.capitolreceipts.com/delete-account`. |
 
 Play listing text and Data safety answers: `store/listing.md`.

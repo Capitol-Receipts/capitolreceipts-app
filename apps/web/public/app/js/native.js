@@ -142,6 +142,9 @@ if(NATIVE){
 }
 
 /* ---------- Pro with Apple in-app purchase ---------- */
+// RevenueCat's identifier for Pro (entle3762b656e). It must match the dashboard exactly, or a paid purchase looks like no purchase.
+const RC_ENTITLEMENT='capitol_receipts_pro';
+const rcHasPro=r=>!!(r&&r.customerInfo&&r.customerInfo.entitlements&&r.customerInfo.entitlements.active&&r.customerInfo.entitlements.active[RC_ENTITLEMENT]);
 async function iosConfigure(){
   const KEY=ANDROID?RC_ANDROID_KEY:RC_IOS_KEY,RC=plug('Purchases');if(!RC||!KEY)return null;
   if(!IOS.configured){await RC.configure({apiKey:KEY,appUserID:ACCT.user?ACCT.user.id:undefined});IOS.configured=true}
@@ -160,7 +163,7 @@ async function iosBuy(){
     if(!RC||!pk){if(msg)msg.textContent='Purchases aren’t available right now. Try again soon.';return}
     track('begin_checkout',{currency:'USD',value:PRO.cycle==='m'?PRO.price.m:PRO.price.y,items:[{item_id:'pro_'+PLAT+'_'+(PRO.cycle==='m'?'monthly':'yearly'),item_name:'Capitol Receipts Pro',quantity:1}]});
     const r=await RC.purchasePackage({aPackage:pk});
-    if(r&&r.customerInfo&&r.customerInfo.entitlements&&r.customerInfo.entitlements.active&&r.customerInfo.entitlements.active.pro){if(msg)msg.textContent='You’re on Pro. Unlocking…';await waitPro();}
+    if(rcHasPro(r)){if(msg)msg.textContent='You’re on Pro. Unlocking…';await waitPro();}
   }catch(e){if(!(e&&(e.userCancelled||/cancel/i.test(e.message||e.code||''))))if(msg)msg.textContent='The purchase didn’t go through. You haven’t been charged.';else if(msg)msg.textContent=''}
   finally{IOS.busy=false}
 }
@@ -171,7 +174,7 @@ async function waitPro(){ // the App Store confirms through RevenueCat to our se
 async function iosRestore(){
   if(!signedIn())return authSheet('in','Sign in to the account you bought Pro with.');
   try{const RC=await iosConfigure();if(!RC){toast('Purchases aren’t available right now.');return}
-    const r=await RC.restorePurchases();const on=r&&r.customerInfo&&r.customerInfo.entitlements&&r.customerInfo.entitlements.active&&r.customerInfo.entitlements.active.pro;
+    const r=await RC.restorePurchases();const on=rcHasPro(r);
     if(on){toast('Restoring Pro…');await waitPro()}else toast('No Pro purchase found for this '+STORE.acct+'.')}catch(e){toast('Couldn’t restore purchases. Try again.')}
 }
 if(NATIVE&&typeof planPicker==='function'){
