@@ -6,6 +6,7 @@ const { cached, MEMBERS, esc, P, num, money, pct, date } = L;
 const RK = require('./_seo_rank');
 const RP = require('./_seo_reports');
 const EX = require('./_seo_exec');
+const STK = require('./_seo_stocks');
 
 const short = (m, mem) => { const x = mem[m.id] || {}; return x.first && x.last ? `${x.first} ${x.last}` : m.name; };
 const seat = m => m.chamber === 'Senate' ? `${m.party}-${m.state}` : `${m.party}-${m.state}${+m.district ? '-' + (+m.district) : ''}`;
@@ -16,7 +17,8 @@ const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
 const verb = k => /^Sell/.test(k) ? 'sold' : k === 'Buy' ? 'bought' : String(k || 'traded').toLowerCase();
 
 const pulse = () => cached('pulse', async () => {
-  const [ms, { by: mem }, rp, ex] = await Promise.all([RK.DATA(), MEMBERS(), RP.DATA(), EX.DATA().catch(() => ({ filers: [] }))]);
+  const [ms, { by: mem }, rp, ex, stk] = await Promise.all([RK.DATA(), MEMBERS(), RP.DATA(), EX.DATA().catch(() => ({ filers: [] })), STK.DATA().catch(() => ({ S: {} }))]);
+  const stockNm = tk => { const s = stk.S[String(tk || '').toUpperCase()]; return s ? s.name : ''; };
   const nums = {}, blocks = {};
   const cur = ms.filter(m => m.party in PC);
   const traders = cur.filter(m => +m.tradeN > 0).sort((x, y) => +y.tradeN - +x.tradeN);
@@ -62,7 +64,7 @@ ${stat(num(execN), 'trades reported by the President and Senate-confirmed offici
   const lf = lastFull && rp.months[lastFull];
   const tag = m => `<span style="display:inline-block;font-size:13px;font-weight:700;padding:2px 8px;border-radius:999px;color:#fff;background:${PC[m.party] || '#14274e'}">${esc(seat(m))}</span>`;
   blocks['home-week'] = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:16px">
-${recent.slice(0, 3).map(([m, t]) => `<div style="background:#ffffff;border:2px solid #e3e7ef;border-radius:22px;padding:22px 24px;display:flex;flex-direction:column;gap:8px"><span class="mono" style="font-size:13px;color:#5b6374">${esc(date(t[0]))} · ${/^Sell/.test(t[1]) ? 'SALE' : t[1] === 'Buy' ? 'PURCHASE' : esc(String(t[1] || '').toUpperCase())}</span><span class="disp" style="font-size:40px;line-height:1;color:#14274e">${money(+t[4] || 0)}–${money(+t[5] || +t[4] || 0)}</span><div style="font-weight:700;font-size:18px">${link(m, mem)} ${tag(m)}</div><div style="color:#3d4452">${esc(verb(t[1]))} ${esc(String(t[3] || '').slice(0, 80))}${t[2] ? ` <a class="rlink" href="${P('stock', t[2], '')}">(${esc(t[2])})</a>` : ''}</div></div>`).join('\n')}
+${recent.slice(0, 3).map(([m, t]) => `<div style="background:#ffffff;border:2px solid #e3e7ef;border-radius:22px;padding:22px 24px;display:flex;flex-direction:column;gap:8px"><span class="mono" style="font-size:13px;color:#5b6374">${esc(date(t[0]))} · ${/^Sell/.test(t[1]) ? 'SALE' : t[1] === 'Buy' ? 'PURCHASE' : esc(String(t[1] || '').toUpperCase())}</span><span class="disp" style="font-size:40px;line-height:1;color:#14274e">${money(+t[4] || 0)}–${money(+t[5] || +t[4] || 0)}</span><div style="font-weight:700;font-size:18px">${link(m, mem)} ${tag(m)}</div><div style="color:#3d4452">${esc(verb(t[1]))} ${esc(String(t[3] || '').slice(0, 80))}${t[2] ? ` <a class="rlink" href="${P('stock', t[2], stockNm(t[2]))}">(${esc(t[2])})</a>` : ''}</div></div>`).join('\n')}
 </div>
 <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:22px">
 <a href="/this-week" style="background:#14274e;color:#fff;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:999px">This week in Congress ›</a>
@@ -75,7 +77,7 @@ ${lf ? `<a href="/reports/${lastFull}" style="background:#ffffff;color:#14274e;b
   const nm2 = m => `${link(m, mem)} <span class="cr-seat">${esc(seat(m))}</span>`;
   nums.exec = num(execN);
   blocks['p-recent'] = `<table class="cr-t"><thead><tr><th>Date</th><th>Member</th><th>What</th><th class="r">Amount</th></tr></thead><tbody>
-${recent.slice(0, 8).map(([m, t]) => `<tr><td class="nw">${esc(date(t[0]))}</td><td>${nm2(m)}</td><td>${esc(verb(t[1]))} ${t[2] ? `<a href="${P('stock', t[2], '')}">${esc(String(t[3] || t[2]).slice(0, 70))}</a>` : esc(String(t[3] || '').slice(0, 70))}</td><td class="r nw">${money(+t[4] || 0)}–${money(+t[5] || +t[4] || 0)}</td></tr>`).join('\n')}
+${recent.slice(0, 8).map(([m, t]) => `<tr><td class="nw">${esc(date(t[0]))}</td><td>${nm2(m)}</td><td>${esc(verb(t[1]))} ${t[2] ? `<a href="${P('stock', t[2], stockNm(t[2]))}">${esc(String(t[3] || t[2]).slice(0, 70))}</a>` : esc(String(t[3] || '').slice(0, 70))}</td><td class="r nw">${money(+t[4] || 0)}–${money(+t[5] || +t[4] || 0)}</td></tr>`).join('\n')}
 </tbody></table>`;
   blocks['p-traders'] = `<ol class="cr-rank">${traders.slice(0, 10).map(m => `<li><span>${nm2(m)}</span><b>${num(+m.tradeN)}</b></li>`).join('')}</ol>`;
   blocks['p-missed'] = `<ol class="cr-rank">${missed.slice(0, 5).map(([m, v]) => `<li><span>${nm2(m)}</span><b>${pct(v, 1)}</b></li>`).join('')}</ol>`;

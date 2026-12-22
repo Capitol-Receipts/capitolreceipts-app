@@ -103,7 +103,7 @@ async function race(id) {
   const lead = `Elección de 2026 para ${d.o === 'S' ? 'el ' + nm : 'el ' + nm}${d.sp ? ' (especial)' : ''}${d.pvi ? `, con inclinación partidista ${d.pvi}` : ''}: ${cands.slice(0, 4).map(c => `${c.n} (${c.p})`).join(', ') || 'candidatos por definir'}.${d.ot ? ` Grupos externos han gastado ${money(d.ot)}.` : ''}`;
   const body = `<h1>Elección 2026: ${esc(nm)}${d.sp ? ' (especial)' : ''}</h1><p class="sr-sub">Elección el 3 de noviembre de 2026${d.pvi ? ' · Inclinación ' + esc(d.pvi) : ''}</p><p class="sr-lead">${esc(lead)}</p>
 ${facts([['Recaudado por candidatos', d.rt ? money(d.rt) : null], ['Gasto externo', d.ot ? money(d.ot) : null]])}
-${sec('Candidatos', rows(cands.map(c => [`${c.bg && by[c.bg] ? a(ES(P('member', c.bg, c.n)), c.n) : esc(c.n)} · ${esc(PART[c.p] || c.pl || c.p || '')}${c.inc ? ' · Titular' : ''}`, c.r != null ? `Recaudó ${money(c.r)}` : ''])))}
+${sec('Candidatos', rows(cands.map(c => [`${c.bg && by[c.bg] ? a(ES(P('member', c.bg, by[c.bg].name)), c.n) : esc(c.n)} · ${esc(PART[c.p] || c.pl || c.p || '')}${c.inc ? ' · Titular' : ''}`, c.r != null ? `Recaudó ${money(c.r)}` : ''])))}
 ${sec('Más', cols([a(ES(P('state', d.st, ST[d.st])), `${ST_ES[d.st]} en el Congreso`), a('/es/elections', 'Todas las elecciones de 2026'), a(P('race', id, rSlug(d)), 'Ver esta página en inglés')]))}
 ${note('Datos de los resúmenes de candidatos y gastos independientes de la FEC.')}`;
   return { lang: 'es', title: titulo(`Elección 2026: ${nm}${d.sp ? ' (especial)' : ''}`), desc: clamp(lead, 158), path: ES(P('race', id, rSlug(d))), route: 'race:' + id,

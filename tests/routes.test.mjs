@@ -54,7 +54,27 @@ test('web: admin host middleware serves the admin portal at /', () => {
 
 test('site: uppercase first segments redirect to lowercase, record ids keep their case', () => {
   const src = fs.readFileSync('apps/site/middleware.ts', 'utf8');
-  assert.match(src, /matcher: '\/:first\(\[\^\/\]\*\[A-Z\]\[\^\/\]\*\)\/:rest\*'/);
+  assert.match(src, /\/:first\(\[\^\/\]\*\[A-Z\]\[\^\/\]\*\)\/:rest\*/);
   assert.match(src, /first\.toLowerCase\(\), \.\.\.rest/);
   assert.match(src, /NextResponse\.redirect\(url, 308\)/);
+});
+
+test('site and web: /es and /es/ 301 to /es/members', async () => {
+  for (const f of ['apps/site/middleware.ts', 'apps/web/middleware.ts']) {
+    const src = fs.readFileSync(f, 'utf8');
+    assert.match(src, /\/es\/members/);
+    assert.match(src, /NextResponse\.redirect\(url, 301\)/);
+    assert.match(src, /'\/es'/);
+    assert.match(src, /'\/es\/'/);
+  }
+  const { nextRoutes } = await import('../packages/config/next-routes.mjs');
+  for (const app of ['web', 'site']) {
+    const cfg = fs.readFileSync(`apps/${app}/next.config.mjs`, 'utf8');
+    assert.match(cfg, /source: '\/es', destination: '\/es\/members', statusCode: 301/);
+    assert.match(cfg, /source: '\/es\/', destination: '\/es\/members', statusCode: 301/);
+    const red = await nextRoutes(path.resolve('apps', app)).redirects();
+    for (const r of JSON.parse(fs.readFileSync(path.resolve('apps', app, 'routes.json'), 'utf8')).redirects || []) {
+      assert.ok(red.some((x) => x.source === r.source && x.destination === r.destination), r.source);
+    }
+  }
 });

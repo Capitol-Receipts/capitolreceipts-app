@@ -4,7 +4,7 @@ const L = require('./_seo_lib');
 const H = require('./_seo_people');
 const { q, one, inList, MEMBERS, COMMITTEES, CAUCUSES, META, names, esc, P, a, personLink, ST, PN, PADJ, ord, num, money, pct, date, isoOf,
   congYears, clamp, title, firstSentences, facts, rows, sec, cols, note, SITE } = L;
-const { billKeyFromCode, billLabel, distName } = H;
+const { billKeyFromCode, billLabel, distName, racePath } = H;
 const BURL = { hr: 'house-bill', s: 'senate-bill', hjres: 'house-joint-resolution', sjres: 'senate-joint-resolution' };
 
 /* ---------------- bill ---------------- */
@@ -95,7 +95,7 @@ async function vote(key) {
   const [, dt, code, qn, res, y, n, descr] = d.rc[1];
   const chamber = ch === 'S' ? 'Senate' : 'House', who = ch === 'S' ? 'senator' : 'representative';
   const bm = String(code || '').match(/^(HR|S|HJRES|SJRES)(\d+)$/i);
-  const [{ by }, bill] = await Promise.all([MEMBERS(), bm && c >= 80 ? one(`bills?key=eq.${c}-${bm[1].toLowerCase()}-${+bm[2]}&select=key,title`) : null]);
+  const [{ by }, bill, canon] = await Promise.all([MEMBERS(), bm && c >= 80 ? one(`bills?key=eq.${c}-${bm[1].toLowerCase()}-${+bm[2]}&select=key,title`) : null, names((d.m || []).map(mm => mm[0]))]);
   const casts = { Y: [], N: [], P: [], '.': [] }, parties = {};
   (d.m || []).forEach((mm, j) => {
     const v = vAt(j); if (!v || !casts[v]) return;
@@ -118,7 +118,7 @@ async function vote(key) {
   const split = Object.entries(parties).filter(([, v]) => v.Y + v.N).sort((x, z) => (z[1].Y + z[1].N) - (x[1].Y + x[1].N)).map(([p, v]) => `${PN[p] ? PN[p] + 's' : 'Others'} ${v.Y}–${v.N}`).join(', ');
   const lead0 = `On ${date(dt)}, the ${chamber} voted ${y}–${n}${qn ? ` on “${unshout(qn)}”` : ''}${code ? ` (${code.replace(/^([A-Z]+)(\d+)$/, '$1 $2')})` : ''}. Result: ${res || (y > n ? 'passed' : 'failed')}.${split ? ` By party: ${split}.` : ''}`;
   const lead = lead0 + (kind ? ` It was ${kind}.` : '') + (crossed.length ? ` ${num(crossed.length)} member${crossed.length === 1 ? '' : 's'} voted against their own party.` : '');
-  const ml = mm => `${a(P(by[mm[0]] ? 'member' : 'past-member', mm[0], mm[1]), mm[1])} <small>${esc(mm[2] || '')}-${esc(mm[3] || '')}</small>`;
+  const ml = mm => { const x = canon[mm[0]]; const href = x ? P(x.cur ? 'member' : 'past-member', mm[0], x.name) : P(by[mm[0]] ? 'member' : 'past-member', mm[0], mm[1]); return `${a(href, mm[1])} <small>${esc(mm[2] || '')}-${esc(mm[3] || '')}</small>`; };
   const prev = d.rc[0], next = d.rc[2];
   const body = `<p class="sr-sub">${chamber} roll call ${roll} · ${ord(c)} Congress · ${esc(date(dt))}</p><h1>${esc(clamp(what, 180))}</h1>
 <p class="sr-lead">${esc(lead)}</p>${ctx ? `<p>${esc(ctx)}</p>` : ''}
@@ -213,7 +213,8 @@ async function company(id) {
   const r = await one(`companies?id=eq.${encodeURIComponent(id)}&select=id,name,tickers,indexable,data`);
   if (!r) return null;
   const d = r.data || {}, tr = d.tr || [], gov = d.gov || {};
-  const [n, lobc, pacr] = await Promise.all([names(tr.map(x => x[0])), d.lob ? one(`lobby_clients?id=eq.${encodeURIComponent(d.lob)}&select=id,name,spend`) : null, d.pac ? one(`pacs?id=eq.${encodeURIComponent(d.pac)}&select=id,name,light->>fn`) : null]);
+  const [n, lobc, pacr] = await Promise.all([names(tr.map(x => x[0])), d.lob ? one(`lobby_clients?id=eq.${encodeURIComponent(d.lob)}&select=id,name,spend`) : null, d.pac ? one(`pacs?id=eq.${encodeURIComponent(d.pac)}&select=id,name,light,detail`) : null]);
+  const pacNm = pacr ? ((p) => { const x = { ...(p.light || {}), ...(p.detail || {}) }; return x.fn || p.name || x.n; })(pacr) : '';
   const trades = tr.reduce((s, x) => s + (x[1] || 0), 0);
   const tk = (r.tickers || []).join(', ');
   const lead = `${r.name}${tk ? ` (${tk})` : ''}${d.ind ? `, ${d.ind.toLowerCase()} company,` : ''} ${tr.length ? `was traded ${num(trades)} times by ${num(tr.length)} members of Congress since 2025` : 'has no reported trades by members of Congress since 2025'}.${gov.amt ? ` It received ${money(gov.amt)} in federal contracts.` : ''}${lobc ? ` Spent ${money(lobc.spend)} on lobbying.` : ''}${d.pacT ? ` Its PAC gave ${money(d.pacT)} to members.` : ''}`;
@@ -222,7 +223,7 @@ async function company(id) {
 ${facts([['Members trading it', num(tr.length)], ['Trades since 2025', num(trades)], ['Federal contracts', gov.amt ? money(gov.amt) : null], ['Lobbying spend', lobc ? money(lobc.spend) : null], ['PAC giving to members', d.pacT ? money(d.pacT) : null], ['Employees', d.emp && d.emp[0] ? num(d.emp[0]) : null]])}
 ${sec('Members of Congress who traded it', tr.length ? rows(tr.slice(0, 50).map(x => [personLink(n, x[0]) + (x[5] ? ' <small>· on a committee that oversees it</small>' : ''), `${num(x[1])} trade${x[1] === 1 ? '' : 's'} · last ${esc(date(x[4]))}`])) : '')}
 ${sec('Federal contracts by agency', (gov.ag || []).length ? rows(gov.ag.slice(0, 8).map(x => [esc(x[0]), money(x[1])])) : '')}
-${sec('Lobbying and PAC', cols([lobc ? a(P('lobbying', lobc.id, lobc.name), `${lobc.name} lobbying: ${money(lobc.spend)}`) : '', pacr ? a(P('pac', pacr.id, pacr.fn || pacr.name), `${pacr.fn || pacr.name}`) : ''].filter(Boolean)))}
+${sec('Lobbying and PAC', cols([lobc ? a(P('lobbying', lobc.id, lobc.name), `${lobc.name} lobbying: ${money(lobc.spend)}`) : '', pacr ? a(P('pac', pacr.id, pacNm), pacNm) : ''].filter(Boolean)))}
 ${sec('Former congressional staff lobbying for it', (d.rev || []).length ? rows(d.rev.slice(0, 10).map(x => [esc(x[0]), esc(clamp(x[1], 110))])) : '')}
 ${sec('More', cols([a('/companies', 'All companies'), a(`${SITE}/receipts`, 'Biggest stock traders in Congress')]))}
 ${note('From House and Senate stock trade disclosures, USAspending.gov, lobbying reports and FEC records.')}`;
@@ -285,7 +286,7 @@ async function race(id) {
   const t = `2026 ${name.replace(' race', ' Race')}: ${rs ? 'Results' : 'Candidates'} & Money`;
   const body = `<h1>2026 ${esc(name)}</h1><p class="sr-sub">${esc(d.status || '')}${d.pvi ? ' · Lean ' + esc(d.pvi) : ''} · Election Nov 3, 2026</p><p class="sr-lead">${esc(lead)}</p>
 ${facts([['Winner', rs ? `${rs.w} (${rs.p})${rs.pc != null ? ' · ' + rs.pc + '%' : ''}` : null], ['Margin', rs && rs.m != null ? rs.m + ' points' : null], ['Raised by candidates', d.rt ? money(d.rt) : null], ['Outside spending', d.ot ? money(d.ot) : null], ['Partisan lean', d.pvi || null]])}
-${sec('Candidates', rows(cands.map(c => [`${c.bg && n[c.bg] ? a(P(n[c.bg].cur ? 'member' : 'past-member', c.bg, c.n), c.n) : esc(c.n)} · ${esc(c.pl || PN[c.p] || c.p || '')}${c.inc ? ' · Incumbent' : ''}${c.win ? ' · Won' : ''}${c.pc != null ? ` · ${c.pc}%` : ''}`, c.r != null ? `Raised ${money(c.r)}${c.cash != null ? ` · ${money(c.cash)} cash` : ''}` : ''])))}
+${sec('Candidates', rows(cands.map(c => [`${c.bg && n[c.bg] ? a(P(n[c.bg].cur ? 'member' : 'past-member', c.bg, n[c.bg].name), c.n) : esc(c.n)} · ${esc(c.pl || PN[c.p] || c.p || '')}${c.inc ? ' · Incumbent' : ''}${c.win ? ' · Won' : ''}${c.pc != null ? ` · ${c.pc}%` : ''}`, c.r != null ? `Raised ${money(c.r)}${c.cash != null ? ` · ${money(c.cash)} cash` : ''}` : ''])))}
 ${sec('Outside groups spending', groups.length ? rows(groups.slice(0, 20).map(g => [`${a(P('outside-group', g[1], g[0]), g[0])} <small>${g[2] === 'S' ? 'supporting' : 'opposing'} ${esc(g[3])}</small>`, money(g[4])])) : '')}
 ${sec('More', cols([a(P('state', d.st, ST[d.st]), `${ST[d.st] || d.st} in Congress`), a('/elections', 'All 2026 races')]))}
 ${note('Money from FEC candidate summaries and independent expenditure reports. Results as listed on Wikipedia from state election offices.')}`;
@@ -302,7 +303,7 @@ async function outsideGroup(id) {
   const raceLabel = rid => { const m = String(rid).match(/^([SH])-([A-Z]{2})(?:-(\d+|SP))?(?:-SP)?$/); if (!m) return rid; return m[1] === 'S' ? `${ST[m[2]] || m[2]} Senate` : `${m[2]}-${m[3]}`; };
   const body = `<h1>${esc(r.name)}</h1><p class="sr-sub">Outside spending group · FEC ID ${esc(id)}</p><p class="sr-lead">${esc(lead)}</p>
 ${facts([['Total spent', money(r.total)], ['Supporting', money(d.for || 0)], ['Opposing', money(d.vs || 0)]])}
-${sec('Where the money went', rows(rs.slice(0, 60).map(x => [`${esc(x[1])} <small>${x[3] === 'S' ? 'supporting' : 'opposing'}${x[2] ? ' · ' + a(P('race', x[2], ''), raceLabel(x[2])) : ''}</small>`, money(x[4])])))}
+${sec('Where the money went', rows(rs.slice(0, 60).map(x => [`${esc(x[1])} <small>${x[3] === 'S' ? 'supporting' : 'opposing'}${x[2] ? ' · ' + a(racePath(x[2]), raceLabel(x[2])) : ''}</small>`, money(x[4])])))}
 ${sec('More', cols([a(`https://www.fec.gov/data/committee/${id}/`, 'FEC filings'), a('/outside-groups', 'All outside spending groups'), a('/elections', '2026 races')]))}
 ${note('From FEC independent expenditure reports.')}`;
   return { noindex: !r.indexable, title: title(`${r.name}: 2026 Election Spending`), desc: clamp(lead, 158), path: P('outside-group', id, r.name), route: 'og:' + id,
