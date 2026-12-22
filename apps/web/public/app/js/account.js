@@ -67,7 +67,8 @@ function authSheet(mode,reason){
     <div id="amsg" class="amsg" role="status"></div>
     <button class="abtn" type="submit">${mode==='up'?'Create account':mode==='reset'?'Email me a reset link':'Sign in'}</button>
     <div class="aswitch">${mode==='in'?`New here? <button type="button" data-auth="up">Create a free account</button><br><button type="button" data-auth="reset">Forgot your password?</button>`:`Already have an account? <button type="button" data-auth="in">Sign in</button>`}</div>
-    <p class="afine">A free account saves your representatives and the people you follow, on any device.</p></form>`);
+    <p class="afine">A free account saves your representatives and the people you follow, on any device.</p>
+    <p class="afine alegal"><a href="https://www.capitolreceipts.com/terms" target="_blank" rel="noopener">Terms of Service</a> · <a href="https://www.capitolreceipts.com/privacy" target="_blank" rel="noopener">Privacy Policy</a></p></form>`);
   setTimeout(()=>$('#aem')?.focus(),60);
 }
 async function authSubmit(){

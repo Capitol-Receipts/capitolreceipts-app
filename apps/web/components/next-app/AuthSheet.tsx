@@ -50,6 +50,7 @@ export function AuthSheet() {
           <button className="abtn" type="submit" disabled={busy}>{mode === 'up' ? 'Create account' : mode === 'reset' ? 'Email me a reset link' : 'Sign in'}</button>
           <div className="aswitch">{mode === 'in' ? <>New here? <button type="button" onClick={() => sw('up')}>Create a free account</button><br /><button type="button" onClick={() => sw('reset')}>Forgot your password?</button></> : <>Already have an account? <button type="button" onClick={() => sw('in')}>Sign in</button></>}</div>
           <p className="afine">A free account saves your representatives and the people you follow, on any device.</p>
+          <p className="afine alegal"><a href="https://www.capitolreceipts.com/terms" target="_blank" rel="noopener">Terms of Service</a> · <a href="https://www.capitolreceipts.com/privacy" target="_blank" rel="noopener">Privacy Policy</a></p>
         </form>
       </div>
     </div>

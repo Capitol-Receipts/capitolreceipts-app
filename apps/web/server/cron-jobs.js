@@ -13,10 +13,8 @@ async function post(fn, body, ms = 280000) {
 }
 
 const jobs = {
-  // replaces the pg_cron job "uptime-check" (every 5 minutes)
-  uptime: async () => { const r = await get(`${SB}/functions/v1/uptime`, 60000, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); if (!r.ok) throw new Error('uptime function answered ' + r.status); return { status: r.status }; },
-  // replaces the pg_cron job "capitolreceipts-daily-metrics"
-  'daily-metrics': async () => { const r = await get(`${SB}/rest/v1/rpc/cron_daily_metrics`, 60000, { method: 'POST', headers: { apikey: KEY(), Authorization: 'Bearer ' + KEY(), 'Content-Type': 'application/json' }, body: '{}' }); if (!r.ok) throw new Error('cron_daily_metrics answered ' + r.status + ' ' + (await r.text()).slice(0, 200)); return { status: r.status }; },
+  // The 5-minute uptime monitor and the daily metrics rollup run in Supabase (pg_cron jobs "uptime-check" and
+  // "capitolreceipts-daily-metrics"), so they are not here. uptime-backup below checks that the monitor is still running.
   // replaces the weekly-briefing workflow (Fridays 4:30 p.m. Eastern)
   'weekly-briefing': () => post('send-alerts', { mode: 'briefing', dry: false }),
   // replaces the same-day trade alert emails; the daily data update also calls send-alerts
