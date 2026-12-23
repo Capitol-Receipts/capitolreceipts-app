@@ -2,6 +2,7 @@
   "expo": {
     "name": "Capitol Receipts",
     "slug": "capitol-receipts",
+    "owner": "squared-away-labs",
     "scheme": "capitolreceipts",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -21,6 +22,9 @@
       },
       "entitlements": { "aps-environment": "production" }
     },
+    "android": {
+      "package": "com.capitolreceipts.app"
+    },
     "plugins": [
       ["expo-splash-screen", { "image": "./splash.png", "resizeMode": "contain", "backgroundColor": "#14274e" }],
       "expo-status-bar",
@@ -30,6 +34,6 @@
       ["@react-native-google-signin/google-signin", { "iosUrlScheme": "com.googleusercontent.apps.37666810110-g2jmvu9tfn58qr1hhb448mvghmefce2j" }],
       ["expo-build-properties", { "ios": { "deploymentTarget": "16.4" } }]
     ],
-    "extra": { "eas": {} }
+    "extra": { "eas": { "projectId": "e3ab728a-2fa9-475e-91ba-d2c07ec6e3d5" } }
   }
 }
