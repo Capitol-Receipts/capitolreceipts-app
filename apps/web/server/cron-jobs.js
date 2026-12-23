@@ -6,15 +6,17 @@ const PUB = 'sb_publishable_jiwF5q1sFMuaGXLKg6FKAQ_3rCjcZ1J';
 const get = (u, ms = 20000, init = {}) => fetch(u, { ...init, signal: AbortSignal.timeout(ms), redirect: 'follow' });
 
 async function post(fn, body, ms = 280000) {
-  const r = await get(`${SB}/functions/v1/${fn}`, ms, { method: 'POST', headers: { apikey: KEY(), 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  const headers = Object.assign({ 'Content-Type': 'application/json' }, KEY() ? { apikey: KEY() } : {});
+  const r = await get(`${SB}/functions/v1/${fn}`, ms, { method: 'POST', headers, body: JSON.stringify(body || {}) });
   const text = await r.text();
   if (!r.ok) throw new Error(`${fn} answered ${r.status}: ${text.slice(0, 200)}`);
   return { status: r.status, body: text.slice(0, 500) };
 }
 
 const jobs = {
-  // The 5-minute uptime monitor and the daily metrics rollup run in Supabase (pg_cron jobs "uptime-check" and
-  // "capitolreceipts-daily-metrics"), so they are not here. uptime-backup below checks that the monitor is still running.
+  // The daily metrics rollup runs in Supabase (pg_cron job "capitolreceipts-daily-metrics"), so it is not here.
+  // The 5-minute uptime monitor runs here on Vercel Cron; uptime-backup independently checks that it is still running.
+  'uptime': () => post('uptime', {}, 60000),
   // replaces the weekly-briefing workflow (Fridays 4:30 p.m. Eastern)
   'weekly-briefing': () => post('send-alerts', { mode: 'briefing', dry: false }),
   // replaces the same-day trade alert emails; the daily data update also calls send-alerts

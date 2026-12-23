@@ -9,6 +9,10 @@
  },
  "crons": [
   {
+   "path": "/api/cron/uptime",
+   "schedule": "*/5 * * * *"
+  },
+  {
    "path": "/api/cron/uptime-backup",
    "schedule": "7,37 * * * *"
   },
