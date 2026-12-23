@@ -28,12 +28,10 @@ export default function AppPage({ kind, title, desc, url, ogTitle, ogDesc, image
   return (
     <>
       <Head>
+        <script key="s4" dangerouslySetInnerHTML={js(parts.prefetch)} />
         <script key="s1" dangerouslySetInnerHTML={js(parts.sentry)} />
         <script key="s2" dangerouslySetInnerHTML={js(parts.posthog)} />
         <script key="s3" dangerouslySetInnerHTML={js(parts.errors)} />
-        <script key="s4" dangerouslySetInnerHTML={js(parts.prefetch)} />
-        <script key="ga" async src={parts.gaSrc} />
-        <script key="s5" dangerouslySetInnerHTML={js(parts.gtag)} />
         <meta key="viewport" name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <title>{title}</title>
         <meta name="description" content={desc} />
@@ -60,7 +58,7 @@ export default function AppPage({ kind, title, desc, url, ogTitle, ogDesc, image
         <script key="fs1" dangerouslySetInnerHTML={js(FONT_SWAP)} />
         <link rel="stylesheet" href={css('style')} />
         <link rel="stylesheet" href={css('friendly')} />
-        <link rel="stylesheet" href={css('desktop')} />
+        <link rel="stylesheet" href={css('desktop')} media="(min-width: 760px)" />
         <link rel="stylesheet" href={css('hdr')} media="print" />
         <script key="fs2" dangerouslySetInnerHTML={js(FONT_SWAP)} />
         <style key="boot" dangerouslySetInnerHTML={js(parts.bootCss)} />
@@ -81,6 +79,8 @@ export default function AppPage({ kind, title, desc, url, ogTitle, ogDesc, image
       <script dangerouslySetInnerHTML={js(parts.main)} />
       <script dangerouslySetInnerHTML={js(parts.sw)} />
       <script data-consent="" dangerouslySetInnerHTML={js(parts.consent)} />
+      <script key="ga" defer src={parts.gaSrc} />
+      <script key="s5" dangerouslySetInnerHTML={js(parts.gtag)} />
     </>
   );
 }
