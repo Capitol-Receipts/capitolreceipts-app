@@ -3,16 +3,16 @@ name: Daily database backup
 # Squared Away Labs standard, section 11: a daily backup and a restore that is actually tested.
 #
 # Every night this job:
-#   1. dumps the production database (roles, schema, data) with the Supabase CLI,
+#   1. dumps the production database (roles, schema, data, migration history) with pg_dump and pg_dumpall,
 #   2. restores that dump into a brand-new local Supabase inside the runner,
-#   3. checks that the restored copy has the same row count as production for bills,
+#   3. checks that the restored copy has the same row counts as production for bills and the migration history,
 #   4. encrypts the dump and keeps it as a GitHub artifact for 90 days (off-site from Supabase).
 #
 # So every green run is a tested restore. A red run means there is no good backup for that day:
 # treat it as urgent.
 #
 # Secrets it needs (Settings › Secrets and variables › Actions):
-#   SUPABASE_DB_URL     Supabase dashboard › Connect › Session pooler URI, with the database password filled in
+#   SUPABASE_DB_URL     Session pooler URI for the read-only login role capitolreceipts_backup (reads everything, changes nothing)
 #   BACKUP_PASSPHRASE   any long random phrase; keep a copy in the password manager, it is needed to open a backup
 #
 # To open a backup: download the artifact, then
@@ -35,6 +35,8 @@ jobs:
       DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
       KEY_TABLE: bills
+      # Must be the same major version as production or newer.
+      PG_IMAGE: public.ecr.aws/docker/library/postgres:17
     steps:
       - name: Secrets are set
         run: |
@@ -47,17 +49,70 @@ jobs:
         with:
           version: latest
 
+      # pg_dump and pg_dumpall run directly because `supabase db dump` first switches to the postgres role,
+      # which the read-only backup role is not allowed to do. The sed rules do what the CLI does to its own
+      # dumps: skip what every Supabase project already has, so the files load into a fresh one.
+      #
+      # The migration history is dumped on its own because it belongs to Supabase's own schemas, which the
+      # main dump leaves out. A database restored without it looks as if no migration had ever run.
       - name: Dump production
         run: |
+          set -euo pipefail
           mkdir -p dump
-          supabase db dump --db-url "$DB_URL" --role-only -f dump/roles.sql
-          supabase db dump --db-url "$DB_URL" -f dump/schema.sql
-          supabase db dump --db-url "$DB_URL" --data-only --use-copy -f dump/data.sql
+          docker pull -q "$PG_IMAGE" > /dev/null
+          # The address goes in through the environment, so it is never printed.
+          dump() { docker run --rm --network host -e DB_URL "$PG_IMAGE" sh -c 'exec pg_dump -d "$DB_URL" --quote-all-identifiers "$@"' sh "$@"; }
+
+          # Supabase's own schemas. Everything else is dumped, so a new schema is included without a change here.
+          managed='_analytics|_realtime|_supavisor|cron|dbdev|extensions|graphql|graphql_public|net|pgbouncer|pgmq|pgsodium|pgsodium_masks|pgtle|realtime|repack|supabase_functions|supabase_migrations|tiger|tiger_data|topology|vault'
+          reloadable() {
+            sed -E \
+              -e 's/^CREATE SCHEMA "/CREATE SCHEMA IF NOT EXISTS "/' \
+              -e 's/^CREATE TABLE "/CREATE TABLE IF NOT EXISTS "/' \
+              -e 's/^CREATE SEQUENCE "/CREATE SEQUENCE IF NOT EXISTS "/' \
+              -e 's/^CREATE VIEW "/CREATE OR REPLACE VIEW "/' \
+              -e 's/^CREATE FUNCTION "/CREATE OR REPLACE FUNCTION "/' \
+              -e 's/^CREATE TRIGGER "/CREATE OR REPLACE TRIGGER "/' \
+              -e 's/^(CREATE|ALTER) PUBLICATION "supabase_realtime/-- &/' \
+              -e '/^CREATE EVENT TRIGGER /,/;$/s/^/-- /' \
+              -e 's/^ALTER EVENT TRIGGER /-- &/' \
+              -e 's/^COMMENT ON (EXTENSION|EVENT TRIGGER) /-- &/' \
+              -e 's/^ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin"/-- &/'
+          }
+
+          # Roles. Passwords are left out on purpose: set new ones after a real restore. Supabase creates its own
+          # roles, so only their timeouts and API settings are kept; roles we added are kept whole.
+          own='anon|authenticated|authenticator|service_role|postgres|dashboard_user|pgbouncer|pgtle_admin|pgsodium_[a-z_]+|supabase_[a-z_]+|cli_login_[a-z_]+'
+          docker run --rm --network host -e DB_URL "$PG_IMAGE" \
+            sh -c 'exec pg_dumpall -d "$DB_URL" --roles-only --no-role-passwords --quote-all-identifiers' \
+            | sed -E \
+              -e "s/^CREATE ROLE \"($own)\";/-- &/" \
+              -e "s/^ALTER ROLE \"($own)\" WITH /-- &/" \
+              -e "/^ALTER ROLE \"($own)\" SET \"(statement_timeout|pgrst\.[a-z_]+)\"/! s/^ALTER ROLE \"($own)\" SET /-- &/" \
+              -e "s/^GRANT .* TO \"($own)\"( |;)/-- &/" \
+              -e '/^ALTER ROLE /s/ (NOSUPERUSER|NOREPLICATION)//g' \
+              -e '/^GRANT /s/ GRANTED BY "[^"]+"//' \
+            > dump/roles.sql
+
+          # pg_dump still writes the permissions of built-in and extension functions. A fresh
+          # Supabase already has them, and refuses to have them set again.
+          dump --schema-only --exclude-schema "($managed|auth|storage)" | reloadable \
+            | sed -E "s/^(GRANT|REVOKE) .* ON ([A-Z ]+ )?\"($managed|auth|storage|pg_catalog)\"[. ]/-- &/" > dump/schema.sql
+          dump --schema-only --schema supabase_migrations | reloadable > dump/history_schema.sql
+          # Accounts and the list of stored files live in auth and storage, so their rows are kept.
+          # The four tables left out are Supabase's own records, which nobody else may write. CapitolReceipts does not
+          # use the two vector ones.
+          dump --data-only --exclude-schema "($managed)" \
+            --exclude-table auth.schema_migrations --exclude-table storage.migrations \
+            --exclude-table storage.buckets_vectors --exclude-table storage.vector_indexes > dump/data.sql
+          dump --data-only --schema supabase_migrations > dump/history_data.sql
+
           ls -l dump
-          for f in dump/schema.sql dump/data.sql; do
+          for f in dump/schema.sql dump/data.sql dump/history_data.sql; do
             [ "$(wc -c < "$f")" -gt 1000 ] || { echo "::error::$f is almost empty"; exit 1; }
           done
           psql "$DB_URL" -Atc "select count(*) from public.$KEY_TABLE" > dump/expected_count.txt
+          psql "$DB_URL" -Atc "select count(*) from supabase_migrations.schema_migrations" > dump/expected_history.txt
           echo "Production $KEY_TABLE rows: $(cat dump/expected_count.txt)"
 
       - name: Restore into a fresh Supabase
@@ -68,13 +123,19 @@ jobs:
           LOCAL=postgresql://postgres:postgres@127.0.0.1:54322/postgres
           psql "$LOCAL" --single-transaction -v ON_ERROR_STOP=1 \
             -f ../dump/roles.sql \
+            -f ../dump/history_schema.sql \
             -f ../dump/schema.sql \
             -c 'SET session_replication_role = replica' \
-            -f ../dump/data.sql
+            -f ../dump/data.sql \
+            -f ../dump/history_data.sql
           got=$(psql "$LOCAL" -Atc "select count(*) from public.$KEY_TABLE")
           want=$(cat ../dump/expected_count.txt)
           echo "Restored $KEY_TABLE rows: $got (production: $want)"
           [ "$got" = "$want" ] || { echo "::error::Restore mismatch on $KEY_TABLE: $got restored, $want in production"; exit 1; }
+          got=$(psql "$LOCAL" -Atc "select count(*) from supabase_migrations.schema_migrations")
+          want=$(cat ../dump/expected_history.txt)
+          echo "Restored migration history rows: $got (production: $want)"
+          [ "$got" = "$want" ] || { echo "::error::Restore mismatch on the migration history: $got restored, $want in production"; exit 1; }
           echo "Tables restored: $(psql "$LOCAL" -Atc "select count(*) from pg_tables where schemaname='public'")"
           supabase stop --no-backup
 
