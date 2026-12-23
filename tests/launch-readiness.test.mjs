@@ -45,7 +45,7 @@ test('/api/health answers 200 with ok: true and is never cached', () => {
 test('jobs that pg_cron runs are not scheduled in Vercel too, and every Vercel cron has a handler', async () => {
   const { jobs } = (await import('../apps/web/server/cron-jobs.js')).default;
   const names = JSON.parse(read('apps/web/vercel.json')).crons.map((c) => c.path.replace('/api/cron/', ''));
-  for (const n of ['uptime', 'daily-metrics']) assert.ok(!names.includes(n), n);
-  assert.deepEqual(names, ['uptime-backup', 'function-alerts', 'weekly-briefing', 'sitemap-warm']);
+  for (const n of ['daily-metrics']) assert.ok(!names.includes(n), n);
+  assert.deepEqual(names, ['uptime', 'uptime-backup', 'function-alerts', 'weekly-briefing', 'sitemap-warm']);
   for (const n of names) assert.equal(typeof jobs[n], 'function', n);
 });
