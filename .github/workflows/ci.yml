@@ -1,9 +1,11 @@
 name: Checks
 
 # Every push to any branch and every pull request: scripts parse, config files are valid and the unit tests pass.
-# Two database jobs run when their secrets exist and are skipped (with a note) until then:
-#   types: the committed packages/shared/src/database.ts must match the live database (needs SUPABASE_ACCESS_TOKEN)
-#   rls:   supabase/tests/rls.sql proves row-level security holds (needs SUPABASE_DB_URL; read-only, rolled back)
+# Two database jobs:
+#   types: the committed packages/shared/src/database.ts must match the live database (needs SUPABASE_ACCESS_TOKEN;
+#          skipped with a note until it exists)
+#   rls:   supabase/tests/rls.sql proves row-level security holds, on a throwaway Supabase started inside the job. It has
+#          no database secret and never connects to production
 on:
   push:
   pull_request:
@@ -64,12 +66,12 @@ jobs:
   rls:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
     steps:
       - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
       - name: Row-level security tests
         run: |
-          if [ -z "$SUPABASE_DB_URL" ]; then echo "::notice::Skipped: add the SUPABASE_DB_URL secret to run supabase/tests/rls.sql"; exit 0; fi
-          sudo apt-get install -y -qq postgresql-client >/dev/null
-          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -q -f supabase/tests/rls.sql
+          command -v psql >/dev/null || sudo apt-get install -y -qq postgresql-client >/dev/null
+          bash scripts/rls_local.sh

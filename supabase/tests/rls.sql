@@ -1,7 +1,7 @@
 -- Row-level security tests. Runs inside one transaction that is always rolled back, so it changes nothing.
--- Any failure raises an error. Run in CI (job "rls" in .github/workflows/ci.yml, needs the SUPABASE_DB_URL secret)
--- or by hand: psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls.sql
--- When a new table is added, put it in exactly one list below; an unlisted table fails the test on purpose.
+-- Any failure raises an error. Run in CI on a throwaway local Supabase (job "rls" in .github/workflows/ci.yml)
+-- or by hand: bash scripts/rls_local.sh. The login must be allowed to act as anon and authenticated, as postgres is.
+-- When a new table is added, put it in exactly one list below and give it a row in supabase/tests/seed.sql; an unlisted table fails the test on purpose.
 begin;
 
 create temp table rls_expect (t text primary key, kind text not null) on commit drop;
@@ -66,12 +66,6 @@ begin
 
   if bad <> '' then raise exception 'RLS check failed:%', bad; end if;
 end $$;
-
--- Parts 5 and 6 act as a signed-out visitor and as signed-in people. A login that may not switch to those roles (the
--- read-only backup login CI uses) can't do that, so it proves the same table rules from grants and policies instead.
--- Only the two-person test (part 6) has no stand-in; run this file as postgres to include it.
-select pg_has_role(current_user, 'anon', 'SET') and pg_has_role(current_user, 'authenticated', 'SET') as can_switch \gset
-\if :can_switch
 
 -- 5. what a signed-out visitor can actually read
 set local role anon;
@@ -186,40 +180,5 @@ begin
   raise notice 'RLS checks passed (% people with saved preferences)', total;
 end $$;
 reset role;
-
-\else
-do $$
-declare r record; bad text := '';
-begin
-  for r in select rolname from pg_roles where rolname in ('anon','authenticated') and (rolsuper or rolbypassrls) loop
-    bad := bad || format(E'\n  %s skips row-level security', r.rolname);
-  end loop;
-  for r in
-    select e.t, e.kind, x.who, c.oid is not null as found,
-           pg_has_role(x.who, c.relowner, 'MEMBER') as owns,
-           has_table_privilege(x.who, c.oid, 'SELECT') as sel_table,
-           -- with RLS on, a role sees or changes rows only if it has the grant AND a policy lets it
-           has_any_column_privilege(x.who, c.oid, 'SELECT') and exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = e.t
-             and p.permissive = 'PERMISSIVE' and p.cmd in ('SELECT','ALL') and p.roles && array[x.who, 'public']::name[]) as reads,
-           has_table_privilege(x.who, c.oid, 'DELETE') and exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = e.t
-             and p.permissive = 'PERMISSIVE' and p.cmd in ('DELETE','ALL') and p.roles && array[x.who, 'public']::name[]) as deletes,
-           has_any_column_privilege(x.who, c.oid, 'INSERT') and exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = e.t
-             and p.permissive = 'PERMISSIVE' and p.cmd in ('INSERT','ALL') and p.roles && array[x.who, 'public']::name[]
-             and coalesce(p.with_check, p.qual, '') not like '%auth.uid()%= user_id%') as inserts_any
-    from rls_expect e cross join (values ('anon'::name), ('authenticated'::name)) x(who)
-    left join pg_class c on c.oid = to_regclass(format('public.%I', e.t))
-    order by e.t, x.who
-  loop
-    if not r.found then bad := bad || format(E'\n  %s is listed but does not exist', r.t); continue; end if;
-    if r.owns then bad := bad || format(E'\n  %s owns %s, so its policies do not apply', r.who, r.t); end if;
-    if r.kind = 'public' and not (r.sel_table and r.reads) then bad := bad || format(E'\n  %s cannot read public table %s', r.who, r.t); end if;
-    if r.kind in ('server','insert_only') and r.reads then bad := bad || format(E'\n  %s can read %s', r.who, r.t); end if;
-    if r.kind not in ('own') and r.deletes then bad := bad || format(E'\n  %s can delete rows of %s', r.who, r.t); end if;
-    if r.kind <> 'insert_only' and r.inserts_any then bad := bad || format(E'\n  %s can insert into %s', r.who, r.t); end if;
-  end loop;
-  if bad <> '' then raise exception 'per-table grant and policy check failed:%', bad; end if;
-  raise notice 'RLS checks passed from grants and policies (this login cannot act as a visitor)';
-end $$;
-\endif
 
 rollback;
