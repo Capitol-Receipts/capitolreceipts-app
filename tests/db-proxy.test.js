@@ -22,7 +22,7 @@ test('refuses anything but GET and HEAD', async () => {
 
 test('refuses private tables and admin functions', async () => {
   for (const t of ['subscriptions', 'support_requests', 'roadmap_items', 'admins', 'admin_log', 'apple_tokens', 'alert_log',
-    'billing_email_log', 'portfolio_goals', 'follows', 'rpc/admin_overview', 'rpc/admin_users', 'rpc/my_plan', 'rpc/refresh_vote_rows']) {
+    'billing_email_log', 'portfolio_goals', 'app_daily_metrics', 'campaigns', 'marketing_spend_daily', 'signup_attribution', 'follows', 'rpc/admin_overview', 'rpc/admin_users', 'rpc/my_plan', 'rpc/refresh_vote_rows']) {
     const r = await call('GET', '/api/db?q=' + encodeURIComponent(t + '?select=*'));
     assert.equal(r.status, 400, t);
   }

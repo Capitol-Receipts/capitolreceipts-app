@@ -23,8 +23,29 @@ function hub(o) { // o: {path, h1, sub, lead, title, desc, body, page, pages}
     crumbs: [[o.h1, null]], ld: [{ '@context': 'https://schema.org', '@type': 'CollectionPage', name: o.h1, description: o.desc, url: HOST + o.path }],
     body: `<h1>${esc(o.h1)}</h1>${o.sub ? `<p class="sr-sub">${esc(o.sub)}${pg}</p>` : ''}${o.lead ? `<p class="sr-lead">${esc(o.lead)}</p>` : ''}${o.body}${pager(o.path, o.page, o.pages)}` };
 }
+const BIG = { bills: 'congress.desc,bill_type.asc,number.desc', vote_index: 'congress.desc,chamber.asc,roll.desc' };
+// Where each stretch of the bills and votes lists starts, built after every data load (private.refresh_list_cache).
+// Skipping 100,000 rows with an offset takes the database seconds; starting from a known row takes milliseconds.
+// Null until the map has been built: callers then page the old way.
+let LISTS = { at: 0, v: null, p: null };
+async function lists() {
+  if (Date.now() - LISTS.at < 600e3) return LISTS.v;
+  LISTS.p = LISTS.p || q('light_cache?kind=eq.lists&select=payload_json')
+    .then(r => { LISTS = { at: Date.now(), v: r[0] ? r[0].payload_json : null, p: null }; return LISTS.v; })
+    .catch(e => { LISTS.p = null; if (LISTS.v) return LISTS.v; throw e; });
+  return LISTS.p;
+}
 async function paged(table, select, order, page) {
   const from = (page - 1) * PER;
+  const map = BIG[table] === order ? ((await lists()) || {})[table] : null;
+  if (map) { // newest Congress first: jump to the Congress this page starts in
+    const pages = Math.max(1, Math.ceil(map.total / PER));
+    if (from >= map.total) return { rows: [], pages, total: map.total };
+    let start = 0, i = 0;
+    while (start + map.congresses[i][1] <= from) start += map.congresses[i++][1];
+    const skip = from - start;
+    return { rows: await q(`${table}?select=${select}&congress=lte.${map.congresses[i][0]}&order=${order}`, { range: `${skip}-${skip + PER - 1}` }), pages, total: map.total };
+  }
   const r = await q(`${table}?select=${select}&order=${order}`, { range: `${from}-${from + PER - 1}`, count: 'estimated' }); // exact counts of 100k+ rows are slow; big lists use the planner's estimate
   return { rows: r.rows, pages: Math.max(1, Math.ceil(r.total / PER)), total: r.total };
 }
@@ -184,7 +205,11 @@ const SOURCES = { // sitemap name -> table, columns, how to build the URL
   'outside-groups': ['outside_groups', 'id,name,updated_at', 'id&indexable=is.true', r => P('outside-group', r.id, r.name)],
   'ethics': ['ethics_matters', 'id,title,updated_at', 'id&indexable=is.true', r => P('ethics', r.id, r.title)],
 };
-const counts = () => cached('sm-counts', async () => Object.fromEntries(await Promise.all(Object.entries(SOURCES).map(async ([k, [t]]) => [k, (await q(`${t}?select=${['bills', 'vote_index'].includes(t) ? 'key' : 'id'}${SOURCES[k][2].includes('indexable') ? '&indexable=is.true' : ''}`, { range: '0-0', count: true })).total]))), 6 * 3600e3);
+const counts = () => cached('sm-counts', async () => {
+  const map = (await lists()) || {};
+  return Object.fromEntries(await Promise.all(Object.entries(SOURCES).map(async ([k, [t, , order]]) => [k, map[t] ? map[t].indexable
+    : (await q(`${t}?select=${BIG[t] ? 'key' : 'id'}${order.includes('indexable') ? '&indexable=is.true' : ''}`, { range: '0-0', count: true })).total])));
+}, 6 * 3600e3);
 const xmlEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 // The real date each child sitemap last changed: the newest updated_at in its table, or the data update date
 // (app_meta asOf) for lists built from the roster and trade feed. Never the date the sitemap was generated.
@@ -203,6 +228,23 @@ async function sitemapIndex() {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n<sitemap><loc>${HOST}/sitemaps/site.xml</loc></sitemap>\n${files.map(entry).join('\n')}\n</sitemapindex>\n`;
 }
 const urlset = list => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${list.map(([u, lm]) => `<url><loc>${xmlEsc(HOST + u)}</loc>${lm ? `<lastmod>${String(lm).slice(0, 10)}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`;
+// One sitemap file's rows, read as short key ranges, a few at a time. The first and last ranges are open-ended, so
+// records added since the map was built are still listed.
+async function fromStarts(table, cols, map, part) {
+  const per = SM / map.step, first = (part - 1) * per, n = Math.min(per, map.starts.length - first), out = [];
+  const enc = encodeURIComponent;
+  const range = async i => {
+    const lo = map.starts[i], hi = map.starts[i + 1], rs = [];
+    let after = i ? `&key=gte.${enc(lo)}` : '';
+    for (;;) {
+      const r = await q(`${table}?select=${cols}&indexable=is.true${after}${hi ? `&key=lt.${enc(hi)}` : ''}&order=key&limit=1000`);
+      rs.push(...r); if (r.length < 1000) return rs;
+      after = `&key=gt.${enc(r[r.length - 1].key)}`;
+    }
+  };
+  for (let i = 0; i < n; i += 5) out.push(...await Promise.all(Array.from({ length: Math.min(5, n - i) }, (_, j) => range(first + i + j))));
+  return [].concat(...out);
+}
 async function sitemapFile(name) {
   if (name === 'hubs') {
     const c = await counts();
@@ -229,6 +271,11 @@ async function sitemapFile(name) {
   }
   const m = name.match(/^([a-z-]+?)(?:-(\d+))?$/); if (!m || !SOURCES[m[1]]) return null;
   const [table, cols, order, url] = SOURCES[m[1]], part = +(m[2] || 1);
+  const map = BIG[table] ? ((await lists()) || {})[table] : null;
+  if (map) {
+    const rs = await fromStarts(table, cols, map, part);
+    return rs.length ? urlset(rs.map(r => [url(r), r.updated_at])) : null;
+  }
   const from = (part - 1) * SM, size = 1000, reqs = [];
   for (let f = from; f < from + SM; f += size) reqs.push(q(`${table}?select=${cols}&order=${order}`, { range: `${f}-${f + size - 1}` }));
   const rs = [].concat(...(await Promise.all(reqs)));
