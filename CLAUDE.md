@@ -43,7 +43,7 @@ Senate disclosures, Voteview, lobbying and ethics filings). B2C, free with a pai
 | RevenueCat Android key is empty, so Pro can't be bought on Android yet | Later, with the Google Play listing |
 | `uptime-check` pg_cron job calls the `uptime` edge function out of the database | Kept on purpose: it still runs and sends alerts when Vercel is down. `uptime-backup` on Vercel Cron watches it in return |
 | Edge functions fall back to `SUPABASE_SERVICE_ROLE_KEY` when `SUPABASE_SECRET_KEYS` is missing; the data loader uses the service-role key | Later: roadmap |
-| RLS test in CI is skipped unless `SUPABASE_DB_URL` reaches it (it is set; confirm it runs) | Check on the next CI run |
+| The RLS test runs on a local copy (`supabase/tests/schema.sql` plus newer migrations), so it can't see changes made straight on the live database | Make every change as a migration |
 | No Maestro tests | Later, with the native phone app |
 | Admin audit trigger had a mutable search_path | Fixed 11 Dec 2026 (`20261211220000_audit_trigger_search_path.sql`) |
 | Email templates are not React Email | Later |
@@ -60,6 +60,7 @@ Each job has one scheduler, except where noted. Don't add a job to `apps/web/ver
 |---|---|---|
 | pg_cron | `uptime-check` (calls the `uptime` edge function) | every 5 minutes |
 | pg_cron | `capitolreceipts-daily-metrics` (fills `app_daily_metrics`) | 01:30 daily |
+| pg_cron | `list-cache` (rebuilds the bills parts and list map in `light_cache` after a data load; starts once `20261223200000_list_cache.sql` is applied) | every 5 minutes |
 | pg_cron | `pg-net-cleanup` | 03:17 daily |
 | Vercel Cron | `uptime-backup` | :07 and :37 every hour |
 | Vercel Cron | `function-alerts` (also in GitHub Actions) | :07 and :37 every hour |

@@ -6,3 +6,6 @@ next-env.d.ts
 *.tsbuildinfo
 test-results/
 playwright-report/
+
+# Supabase CLI scratch files
+supabase/.temp/

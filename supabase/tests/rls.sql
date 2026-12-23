@@ -1,7 +1,7 @@
 -- Row-level security tests. Runs inside one transaction that is always rolled back, so it changes nothing.
--- Any failure raises an error. Run in CI (job "rls" in .github/workflows/ci.yml, needs the SUPABASE_DB_URL secret)
--- or by hand: psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls.sql
--- When a new table is added, put it in exactly one list below; an unlisted table fails the test on purpose.
+-- Any failure raises an error. Run in CI on a throwaway local Supabase (job "rls" in .github/workflows/ci.yml)
+-- or by hand: bash scripts/rls_local.sh. The login must be allowed to act as anon and authenticated, as postgres is.
+-- When a new table is added, put it in exactly one list below and give it a row in supabase/tests/seed.sql; an unlisted table fails the test on purpose.
 begin;
 
 create temp table rls_expect (t text primary key, kind text not null) on commit drop;
@@ -20,7 +20,8 @@ insert into rls_expect values
   ('reports','insert_only'),('signups','insert_only'),
   -- server only: no API access at all (read and written by edge functions with the server key)
   ('admin_log','server'),('admins','server'),('alert_log','server'),('apple_tokens','server'),
-  ('billing_email_log','server'),('portfolio_goals','server'),('roadmap_items','server'),('support_requests','server');
+  ('billing_email_log','server'),('portfolio_goals','server'),('roadmap_items','server'),('support_requests','server'),
+  ('app_daily_metrics','server'),('campaigns','server'),('marketing_spend_daily','server'),('signup_attribution','server');
 
 do $$
 declare r record; n int; bad text := '';
@@ -72,7 +73,8 @@ do $$
 declare t text; n bigint;
 begin
   foreach t in array array['subscriptions','user_prefs','push_devices','reports','signups','admin_log','admins','alert_log',
-                           'apple_tokens','billing_email_log','portfolio_goals','roadmap_items','support_requests'] loop
+                           'apple_tokens','billing_email_log','portfolio_goals','roadmap_items','support_requests',
+                           'app_daily_metrics','campaigns','marketing_spend_daily','signup_attribution'] loop
     begin
       execute format('select count(*) from public.%I', t) into n;
       if n > 0 then raise exception 'signed-out visitors can read % row(s) of %', n, t; end if;

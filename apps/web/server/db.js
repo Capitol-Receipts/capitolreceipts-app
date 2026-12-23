@@ -35,6 +35,11 @@ function notifyDown() { // the monitor checks the database itself before emailin
 }
 
 async function withRetry(q, range, count) {
+  if (q === BILLS && !range && !count) return billsList();
+  return ask(q, range, count);
+}
+
+async function ask(q, range, count) {
   let r = null;
   for (let i = 0; i < 2; i++) { // one retry only, so a struggling database isn't hit with a retry storm
     try { r = await upstream(q.startsWith('rpc/get_light?') ? q.replace('rpc/get_light?', 'rpc/get_light_json?') : q, range, count); } catch (e) { notifyDown(); return r; }
@@ -43,6 +48,42 @@ async function withRetry(q, range, count) {
   }
   if (r && r.status >= 500) notifyDown();
   return r;
+}
+
+// The full bills list is about 10 MB of JSON. Read in one go it can pass the database's 3-second limit when the database
+// is busy, so it is read from light_cache in small parts (built by private.refresh_list_cache) and joined back into the
+// same bytes. A two-column read of the parts' build time comes first: if it hasn't changed since the copy this
+// instance holds, nothing else is read.
+const BILLS = 'rpc/get_light?kind=bills', AT_ONCE = 3;
+const PARTS = 'light_cache?select=kind,updated_at&kind=like.bills:*&order=kind';
+const text = (r) => (r.headers['content-encoding'] === 'gzip' ? zlib.gunzipSync(r.body) : r.body);
+let billsCopy = null; // { stamp, r }
+async function billsList() {
+  for (let i = 0; i < 2; i++) {
+    const m = await ask(PARTS);
+    if (!m || m.status >= 400) return m;
+    const stamp = text(m).toString('utf8'), kinds = JSON.parse(stamp).map((x) => x.kind);
+    if (!kinds.length) return ask(BILLS); // parts not built yet: the single stored copy
+    if (billsCopy && billsCopy.stamp === stamp) return billsCopy.r;
+    const got = [];
+    for (let at = 0; at < kinds.length; at += AT_ONCE) {
+      const batch = await Promise.all(kinds.slice(at, at + AT_ONCE).map((k) => ask('rpc/get_light?kind=' + k)));
+      const bad = batch.findIndex((r) => !r || r.status >= 400);
+      if (bad >= 0) return batch[bad]; // the caller serves the last good copy instead
+      got.push(...batch);
+    }
+    // rebuilt while we were reading? then the parts could be from two builds: read again
+    const again = await ask(PARTS);
+    if (!again || again.status >= 400) return again;
+    if (text(again).toString('utf8') !== stamp) continue;
+    const out = [Buffer.from('{')];
+    got.forEach((r, n) => { const b = text(r); if (n) out.push(Buffer.from(', ')); out.push(b.subarray(1, b.length - 1)); });
+    out.push(Buffer.from('}'));
+    const headers = { ...got[0].headers }; delete headers['content-encoding'];
+    billsCopy = { stamp, r: { status: 200, headers, body: Buffer.concat(out) } };
+    return billsCopy.r;
+  }
+  return ask(BILLS);
 }
 
 // Per-instance memory: requests for the same URL arriving together share one database call, a fresh copy is reused
