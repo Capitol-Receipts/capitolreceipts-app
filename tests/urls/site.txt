@@ -32,7 +32,6 @@
 /ethics/ebipartisanethicscommitteelaunchesinvestigationofhousepageprogramallegations/bipartisan-ethics-committee-launches-investigation-of-house-page-progr
 /features
 /guides
-/guides/capitol-trades
 /guides/congress-stock-trades
 /how-it-works
 /judge/j10226111/julien-xavier-neals

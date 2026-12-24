@@ -30,7 +30,6 @@
 /ethics/e9142/statement-of-the-chair-and-ranking-republican-member-regarding
 /ethics/ebipartisanethicscommitteelaunchesinvestigationofhousepageprogramallegations/bipartisan-ethics-committee-launches-investigation-of-house-page-progr
 /guides
-/guides/capitol-trades
 /guides/congress-stock-trades
 /judge/j10226111/julien-xavier-neals
 /judge/j10229116/regina-marie-rodriguez
