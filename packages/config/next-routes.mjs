@@ -11,7 +11,7 @@ export function nextRoutes(dir) {
   const pages = v.cleanUrls ? htmlPages(path.join(dir, 'public')) : [];
   const keep = (r) => ({ source: r.source, destination: r.destination, ...(r.has ? { has: r.has } : {}) });
   return {
-    async headers() { return (v.headers || []).map((h) => ({ source: h.source, headers: h.headers, ...(h.has ? { has: h.has } : {}) })); },
+    async headers() { return (v.headers || []).map((h) => ({ source: h.source, headers: h.headers, ...(h.has ? { has: h.has } : {}), ...(h.missing ? { missing: h.missing } : {}) })); },
     async redirects() {
       const own = (v.redirects || []).map((r) => ({ ...keep(r), permanent: r.permanent ?? r.statusCode !== 307 }));
       // cleanUrls: /about.html and /index.html answer with a permanent redirect to /about and /
