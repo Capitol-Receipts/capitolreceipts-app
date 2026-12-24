@@ -79,7 +79,6 @@ jobs:
         env:
           SUPABASE_URL: https://hxgckcriehvrolwnabpd.supabase.co
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           EXPORT_DIR: work/export
         run: |
           TABLES=$(cat work/changed.txt)
@@ -90,9 +89,8 @@ jobs:
         if: always()
         env:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
-          KEY="${SUPABASE_SECRET_KEY:-$SUPABASE_SERVICE_ROLE_KEY}"
+          KEY="$SUPABASE_SECRET_KEY"
           curl -s -m 280 -X POST https://hxgckcriehvrolwnabpd.supabase.co/functions/v1/send-alerts \
             -H "apikey: $KEY" \
             -H "Content-Type: application/json" -d '{}' -o work/alerts.json -w "%{http_code}" > work/alerts_code.txt || echo 000 > work/alerts_code.txt

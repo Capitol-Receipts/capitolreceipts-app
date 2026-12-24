@@ -9,7 +9,7 @@ const plug=n=>{try{return (window.Capacitor&&window.Capacitor.Plugins&&window.Ca
 // RevenueCat public iOS SDK key (safe to ship in an app; it can only read and buy for the signed-in user). Set when the RevenueCat project exists.
 const RC_IOS_KEY=window.__CR_RC_KEY||''; // the Expo app injects it; the Capacitor shell can set it here
 // RevenueCat public Android SDK key (goog_...). Set when the Google Play app exists in RevenueCat.
-const RC_ANDROID_KEY='';
+const RC_ANDROID_KEY=window.__CR_RC_ANDROID_KEY||''; // the Expo app injects it once EXPO_PUBLIC_RC_ANDROID_KEY is set
 const PLAT=NATIVE&&window.Capacitor.getPlatform?window.Capacitor.getPlatform():'web',ANDROID=PLAT==='android';
 const STORE=ANDROID?{name:'Google Play',acct:'Google Play account',manage:'https://play.google.com/store/account/subscriptions?package=com.capitolreceipts.app',where:'Google Play › Payments & subscriptions › Subscriptions'}
   :{name:'the App Store',acct:'Apple ID',manage:'https://apps.apple.com/account/subscriptions',where:'Settings › your name › Subscriptions'};
