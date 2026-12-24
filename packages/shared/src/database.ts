@@ -1095,6 +1095,37 @@ export type Database = {
         }
         Relationships: []
       }
+      sal_hub_announcements: {
+        Row: {
+          active: boolean
+          body: string
+          created_at: string
+          id: string
+          level: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          body?: string
+          created_at?: string
+          id?: string
+          level?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          body?: string
+          created_at?: string
+          id?: string
+          level?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       service_status: {
         Row: {
           alerted: boolean
@@ -1507,7 +1538,20 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      sal_admin_alerts: {
+        Row: {
+          created_at: string | null
+          detail: string | null
+          id: string | null
+          kind: string | null
+          path: string | null
+          severity: string | null
+          status: string | null
+          title: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
     }
     Functions: {
       admin_activation: { Args: Record<PropertyKey, never>; Returns: Json }
@@ -1544,6 +1588,7 @@ export type Database = {
         Returns: undefined
       }
       refresh_vote_rows: { Args: { p_cid: string }; Returns: undefined }
+      sal_admin_summary: { Args: Record<PropertyKey, never>; Returns: Json }
       start_trial: { Args: Record<PropertyKey, never>; Returns: Json }
       vote_slice: { Args: { cid: string; roll: number }; Returns: Json }
       vote_slice_full: { Args: { cid: string; roll: number }; Returns: Json }
