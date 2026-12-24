@@ -20,7 +20,7 @@ insert into rls_expect values
   ('reports','insert_only'),('signups','insert_only'),
   -- server only: no API access at all (read and written by edge functions with the server key)
   ('admin_log','server'),('admins','server'),('alert_log','server'),('apple_tokens','server'),
-  ('billing_email_log','server'),('portfolio_goals','server'),('roadmap_items','server'),('support_requests','server'),
+  ('billing_email_log','server'),('portfolio_goals','server'),('roadmap_items','server'),('sal_hub_announcements','server'),('support_requests','server'),
   ('app_daily_metrics','server'),('campaigns','server'),('marketing_spend_daily','server'),('signup_attribution','server');
 
 do $$
