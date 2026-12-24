@@ -5,9 +5,9 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
-// Server key: the new secret key (SUPABASE_SECRET_KEYS, named "default") when the project has one, else the old
-// service_role key. Supabase retires the old keys before the end of 2026.
-const SERVICE = (() => { try { const k = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default; if (k) return String(k); } catch { /* old key below */ } return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!; })();
+// Server key: the new secret key (SUPABASE_SECRET_KEYS, named "default") only. The old service_role key is no
+// longer used as a fallback.
+const SERVICE = (() => { try { const k = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default; if (k) return String(k); } catch { /* handled below */ } throw new Error("SUPABASE_SECRET_KEYS default secret key is missing"); })();
 const AUTH = Deno.env.get("REVENUECAT_WEBHOOK_AUTH") || "";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

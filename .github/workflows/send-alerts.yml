@@ -9,9 +9,8 @@ jobs:
       - name: Send alert emails
         env:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
-          KEY="${SUPABASE_SECRET_KEY:-$SUPABASE_SERVICE_ROLE_KEY}"
+          KEY="$SUPABASE_SECRET_KEY"
           code=$(curl -s -m 280 -o out.json -w "%{http_code}" -X POST https://hxgckcriehvrolwnabpd.supabase.co/functions/v1/send-alerts \
             -H "apikey: $KEY" \
             -H "Content-Type: application/json" -d '{}')

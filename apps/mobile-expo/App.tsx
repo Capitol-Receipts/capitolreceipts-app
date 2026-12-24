@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { WebView as RNWebView, WebViewMessageEvent } from 'react-native-webview';
 
@@ -62,7 +62,7 @@ export default function App() {
           ref={web}
           source={{ uri: HOME }}
           style={s.web}
-          injectedJavaScriptBeforeContentLoaded={`window.__CR_RC_KEY=${JSON.stringify(process.env.EXPO_PUBLIC_RC_IOS_KEY || '')};` + SHIM}
+          injectedJavaScriptBeforeContentLoaded={`window.__CR_PLATFORM=${JSON.stringify(Platform.OS === 'android' ? 'android' : 'ios')};window.__CR_RC_KEY=${JSON.stringify(process.env.EXPO_PUBLIC_RC_IOS_KEY || '')};window.__CR_RC_ANDROID_KEY=${JSON.stringify(process.env.EXPO_PUBLIC_RC_ANDROID_KEY || '')};` + SHIM}
           onMessage={onMessage}
           onLoadEnd={hideSplash}
           onError={() => { setFailed(true); hideSplash(); }}

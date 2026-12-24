@@ -17,7 +17,7 @@ export const SHIM = `(function(){
       if(typeof k!=='string'||k==='then'||k==='toJSON')return undefined;
       return function(a){return call(name,k,a)}}});
   }
-  window.Capacitor={__expo:true,isNativePlatform:function(){return true},getPlatform:function(){return 'ios'},
+  window.Capacitor={__expo:true,isNativePlatform:function(){return true},getPlatform:function(){return window.__CR_PLATFORM==='android'?'android':'ios'},
     registerPlugin:plugin,Plugins:new Proxy({},{get:function(t,k){return typeof k==='string'?plugin(k):undefined}})};
   true;
 })();`;

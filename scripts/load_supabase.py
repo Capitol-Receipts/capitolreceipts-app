@@ -1,13 +1,13 @@
 """Load data/export/*.jsonl.gz into Supabase (upsert by primary key).
 
-Needs SUPABASE_URL and a server key in the environment: SUPABASE_SECRET_KEY (new sb_secret_ key) or, until it is
-retired, SUPABASE_SERVICE_ROLE_KEY. New keys go in the apikey header only; the old JWT key also goes in Authorization.
+Needs SUPABASE_URL and SUPABASE_SECRET_KEY (the new sb_secret_ key) in the environment. The old
+SUPABASE_SERVICE_ROLE_KEY is no longer used. New keys go in the apikey header only.
 Usage: python scripts/load_supabase.py [table ...]   (no args = every table)
 """
 import gzip, json, os, sys, time, urllib.request, urllib.error
 
 URL = os.environ['SUPABASE_URL'].rstrip('/')
-KEY = os.environ.get('SUPABASE_SECRET_KEY') or os.environ['SUPABASE_SERVICE_ROLE_KEY']
+KEY = os.environ.get('SUPABASE_SECRET_KEY') or sys.exit('SUPABASE_SECRET_KEY is not set')
 AUTH = {'apikey': KEY, **({'Authorization': f'Bearer {KEY}'} if KEY.startswith('eyJ') else {})}
 DIR = os.environ.get('EXPORT_DIR') or os.path.join(os.path.dirname(__file__), '..', 'data', 'export')
 PK = {'bills': 'key', 'app_meta': 'key', 'zip_districts': 'zip'}
