@@ -18,23 +18,36 @@ export type Database = {
         Row: {
           action: string
           admin: string
+          admin_id: string | null
+          after: Json | null
           at: string
+          before: Json | null
           detail: Json | null
           id: number
+          reason: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           admin: string
+          admin_id?: string | null
+          after?: Json | null
           at?: string
+          before?: Json | null
           detail?: Json | null
           id?: never
+          reason?: string | null
         }
         Update: {
           action?: string
           admin?: string
+          admin_id?: string | null
+          after?: Json | null
           at?: string
+          before?: Json | null
           detail?: Json | null
           id?: never
+          reason?: string | null
         }
         Relationships: []
       }
@@ -42,32 +55,86 @@ export type Database = {
         Row: {
           added_at: string
           email: string
+          role: string
         }
+        ComputedFields: never
         Insert: {
           added_at?: string
           email: string
+          role?: string
         }
         Update: {
           added_at?: string
           email?: string
+          role?: string
         }
         Relationships: []
       }
       alert_log: {
         Row: {
           last_sent: string | null
-          state: Json
+          state: NonNullable<Json>
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           last_sent?: string | null
-          state?: Json
+          state?: NonNullable<Json>
           user_id: string
         }
         Update: {
           last_sent?: string | null
-          state?: Json
+          state?: NonNullable<Json>
           user_id?: string
+        }
+        Relationships: []
+      }
+      app_daily_metrics: {
+        Row: {
+          active_users: number
+          app: string
+          churned_mrr_cents: number
+          computed_at: string
+          date: string
+          mrr_cents: number
+          new_mrr_cents: number
+          new_signups: number
+          paying_customers: number
+          refunds_cents: number
+          spend_cents: number
+          tickets_open: number
+          trials_started: number
+        }
+        ComputedFields: never
+        Insert: {
+          active_users?: number
+          app?: string
+          churned_mrr_cents?: number
+          computed_at?: string
+          date: string
+          mrr_cents?: number
+          new_mrr_cents?: number
+          new_signups?: number
+          paying_customers?: number
+          refunds_cents?: number
+          spend_cents?: number
+          tickets_open?: number
+          trials_started?: number
+        }
+        Update: {
+          active_users?: number
+          app?: string
+          churned_mrr_cents?: number
+          computed_at?: string
+          date?: string
+          mrr_cents?: number
+          new_mrr_cents?: number
+          new_signups?: number
+          paying_customers?: number
+          refunds_cents?: number
+          spend_cents?: number
+          tickets_open?: number
+          trials_started?: number
         }
         Relationships: []
       }
@@ -75,17 +142,18 @@ export type Database = {
         Row: {
           key: string
           updated_at: string
-          value: Json
+          value: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           key: string
           updated_at?: string
-          value: Json
+          value: NonNullable<Json>
         }
         Update: {
           key?: string
           updated_at?: string
-          value?: Json
+          value?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -96,6 +164,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           refresh_token: string
@@ -112,28 +181,29 @@ export type Database = {
       }
       appointees: {
         Row: {
-          detail: Json
+          detail: NonNullable<Json>
           id: string
           indexable: boolean
-          light: Json
+          light: NonNullable<Json>
           name: string
           ord: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          detail?: Json
+          detail?: NonNullable<Json>
           id: string
           indexable?: boolean
-          light: Json
+          light: NonNullable<Json>
           name: string
           ord?: number | null
           updated_at?: string
         }
         Update: {
-          detail?: Json
+          detail?: NonNullable<Json>
           id?: string
           indexable?: boolean
-          light?: Json
+          light?: NonNullable<Json>
           name?: string
           ord?: number | null
           updated_at?: string
@@ -147,6 +217,7 @@ export type Database = {
           sent_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           event_id: string
           kind: string
@@ -166,22 +237,23 @@ export type Database = {
           became_law: string | null
           bill_type: string
           congress: number
-          detail: Json
+          detail: NonNullable<Json>
           indexable: boolean
           key: string
-          light: Json
+          light: NonNullable<Json>
           number: number
           title: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           became_law?: string | null
           bill_type: string
           congress: number
-          detail?: Json
+          detail?: NonNullable<Json>
           indexable?: boolean
           key: string
-          light: Json
+          light: NonNullable<Json>
           number: number
           title?: string | null
           updated_at?: string
@@ -190,35 +262,91 @@ export type Database = {
           became_law?: string | null
           bill_type?: string
           congress?: number
-          detail?: Json
+          detail?: NonNullable<Json>
           indexable?: boolean
           key?: string
-          light?: Json
+          light?: NonNullable<Json>
           number?: number
           title?: string | null
           updated_at?: string
         }
         Relationships: []
       }
+      campaigns: {
+        Row: {
+          budget_cents: number | null
+          channel: string
+          created_at: string
+          creative_url: string | null
+          daily_budget_cents: number | null
+          end_date: string | null
+          id: string
+          name: string
+          objective: string | null
+          owner: string | null
+          platform: string | null
+          start_date: string | null
+          status: string
+          target_cac_cents: number | null
+          utm_campaign: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          budget_cents?: number | null
+          channel?: string
+          created_at?: string
+          creative_url?: string | null
+          daily_budget_cents?: number | null
+          end_date?: string | null
+          id?: string
+          name: string
+          objective?: string | null
+          owner?: string | null
+          platform?: string | null
+          start_date?: string | null
+          status?: string
+          target_cac_cents?: number | null
+          utm_campaign?: string | null
+        }
+        Update: {
+          budget_cents?: number | null
+          channel?: string
+          created_at?: string
+          creative_url?: string | null
+          daily_budget_cents?: number | null
+          end_date?: string | null
+          id?: string
+          name?: string
+          objective?: string | null
+          owner?: string | null
+          platform?: string | null
+          start_date?: string | null
+          status?: string
+          target_cac_cents?: number | null
+          utm_campaign?: string | null
+        }
+        Relationships: []
+      }
       careers: {
         Row: {
-          detail: Json
+          detail: NonNullable<Json>
           id: string
-          light: Json
+          light: NonNullable<Json>
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          detail?: Json
+          detail?: NonNullable<Json>
           id: string
-          light: Json
+          light: NonNullable<Json>
           name: string
           updated_at?: string
         }
         Update: {
-          detail?: Json
+          detail?: NonNullable<Json>
           id?: string
-          light?: Json
+          light?: NonNullable<Json>
           name?: string
           updated_at?: string
         }
@@ -226,19 +354,20 @@ export type Database = {
       }
       caucuses: {
         Row: {
-          data: Json
+          data: NonNullable<Json>
           id: string
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          data: Json
+          data: NonNullable<Json>
           id: string
           name: string
           updated_at?: string
         }
         Update: {
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           name?: string
           updated_at?: string
@@ -247,19 +376,20 @@ export type Database = {
       }
       committees: {
         Row: {
-          data: Json
+          data: NonNullable<Json>
           id: string
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          data: Json
+          data: NonNullable<Json>
           id: string
           name: string
           updated_at?: string
         }
         Update: {
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           name?: string
           updated_at?: string
@@ -268,7 +398,7 @@ export type Database = {
       }
       companies: {
         Row: {
-          data: Json
+          data: NonNullable<Json>
           id: string
           indexable: boolean
           name: string
@@ -276,8 +406,9 @@ export type Database = {
           tickers: string[] | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          data: Json
+          data: NonNullable<Json>
           id: string
           indexable?: boolean
           name: string
@@ -286,7 +417,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           indexable?: boolean
           name?: string
@@ -300,21 +431,22 @@ export type Database = {
         Row: {
           chamber: string
           congress: number
-          data: Json
+          data: NonNullable<Json>
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           chamber: string
           congress: number
-          data: Json
+          data: NonNullable<Json>
           id: string
           updated_at?: string
         }
         Update: {
           chamber?: string
           congress?: number
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           updated_at?: string
         }
@@ -330,6 +462,7 @@ export type Database = {
           page: string | null
           what: string
         }
+        ComputedFields: never
         Insert: {
           after?: string | null
           before?: string | null
@@ -352,15 +485,16 @@ export type Database = {
       }
       ethics_matters: {
         Row: {
-          data: Json
+          data: NonNullable<Json>
           id: string
           indexable: boolean
           ord: number | null
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          data: Json
+          data: NonNullable<Json>
           id: string
           indexable?: boolean
           ord?: number | null
@@ -368,7 +502,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           indexable?: boolean
           ord?: number | null
@@ -382,7 +516,7 @@ export type Database = {
           active: boolean | null
           conf: string | null
           court: string | null
-          data: Json
+          data: NonNullable<Json>
           id: string
           name: string
           party: string | null
@@ -390,11 +524,12 @@ export type Database = {
           senior: boolean | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean | null
           conf?: string | null
           court?: string | null
-          data: Json
+          data: NonNullable<Json>
           id: string
           name: string
           party?: string | null
@@ -406,7 +541,7 @@ export type Database = {
           active?: boolean | null
           conf?: string | null
           court?: string | null
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           name?: string
           party?: string | null
@@ -419,19 +554,20 @@ export type Database = {
       light_cache: {
         Row: {
           kind: string
-          payload: Json
+          payload: NonNullable<Json>
           payload_json: Json | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           kind: string
-          payload: Json
+          payload: NonNullable<Json>
           payload_json?: Json | null
           updated_at?: string
         }
         Update: {
           kind?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           payload_json?: Json | null
           updated_at?: string
         }
@@ -439,28 +575,29 @@ export type Database = {
       }
       lobby_clients: {
         Row: {
-          detail: Json
+          detail: NonNullable<Json>
           id: string
           indexable: boolean
-          light: Json
+          light: NonNullable<Json>
           name: string
           spend: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          detail?: Json
+          detail?: NonNullable<Json>
           id: string
           indexable?: boolean
-          light: Json
+          light: NonNullable<Json>
           name: string
           spend?: number | null
           updated_at?: string
         }
         Update: {
-          detail?: Json
+          detail?: NonNullable<Json>
           id?: string
           indexable?: boolean
-          light?: Json
+          light?: NonNullable<Json>
           name?: string
           spend?: number | null
           updated_at?: string
@@ -469,15 +606,16 @@ export type Database = {
       }
       lobby_firms: {
         Row: {
-          data: Json
+          data: NonNullable<Json>
           id: string
           income: number | null
           indexable: boolean
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          data: Json
+          data: NonNullable<Json>
           id: string
           income?: number | null
           indexable?: boolean
@@ -485,7 +623,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           income?: number | null
           indexable?: boolean
@@ -494,19 +632,71 @@ export type Database = {
         }
         Relationships: []
       }
+      marketing_spend_daily: {
+        Row: {
+          campaign_id: string | null
+          campaign_key: string
+          clicks: number
+          conversions: number
+          currency: string
+          date: string
+          imported_at: string
+          impressions: number
+          platform: string
+          source: string
+          spend_cents: number
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id?: string | null
+          campaign_key?: string
+          clicks?: number
+          conversions?: number
+          currency?: string
+          date: string
+          imported_at?: string
+          impressions?: number
+          platform: string
+          source?: string
+          spend_cents?: number
+        }
+        Update: {
+          campaign_id?: string | null
+          campaign_key?: string
+          clicks?: number
+          conversions?: number
+          currency?: string
+          date?: string
+          imported_at?: string
+          impressions?: number
+          platform?: string
+          source?: string
+          spend_cents?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketing_spend_daily_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       member_extras: {
         Row: {
-          data: Json
+          data: NonNullable<Json>
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          data: Json
+          data: NonNullable<Json>
           id: string
           updated_at?: string
         }
         Update: {
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           updated_at?: string
         }
@@ -515,7 +705,7 @@ export type Database = {
       members: {
         Row: {
           chamber: string
-          data: Json
+          data: NonNullable<Json>
           district: number | null
           id: string
           lite: Json | null
@@ -525,12 +715,13 @@ export type Database = {
           state: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           chamber: string
-          data: Json
+          data: NonNullable<Json>
           district?: number | null
           id: string
-          lite?: Json | null
+          lite?: never
           name: string
           ord?: number | null
           party: string
@@ -539,10 +730,10 @@ export type Database = {
         }
         Update: {
           chamber?: string
-          data?: Json
+          data?: NonNullable<Json>
           district?: number | null
           id?: string
-          lite?: Json | null
+          lite?: never
           name?: string
           ord?: number | null
           party?: string
@@ -554,16 +745,17 @@ export type Database = {
       nominations: {
         Row: {
           confirmed_on: string | null
-          data: Json
+          data: NonNullable<Json>
           id: string
           name: string
           ord: number | null
           position: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           confirmed_on?: string | null
-          data: Json
+          data: NonNullable<Json>
           id: string
           name: string
           ord?: number | null
@@ -572,7 +764,7 @@ export type Database = {
         }
         Update: {
           confirmed_on?: string | null
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           name?: string
           ord?: number | null
@@ -583,15 +775,16 @@ export type Database = {
       }
       outside_groups: {
         Row: {
-          data: Json
+          data: NonNullable<Json>
           id: string
           indexable: boolean
           name: string
           total: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          data: Json
+          data: NonNullable<Json>
           id: string
           indexable?: boolean
           name: string
@@ -599,7 +792,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           indexable?: boolean
           name?: string
@@ -612,21 +805,22 @@ export type Database = {
         Row: {
           category: string | null
           cycle_total: number | null
-          detail: Json
+          detail: NonNullable<Json>
           id: string
           indexable: boolean
-          light: Json
+          light: NonNullable<Json>
           name: string
           total: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           cycle_total?: number | null
-          detail?: Json
+          detail?: NonNullable<Json>
           id: string
           indexable?: boolean
-          light: Json
+          light: NonNullable<Json>
           name: string
           total?: number | null
           updated_at?: string
@@ -634,10 +828,10 @@ export type Database = {
         Update: {
           category?: string | null
           cycle_total?: number | null
-          detail?: Json
+          detail?: NonNullable<Json>
           id?: string
           indexable?: boolean
-          light?: Json
+          light?: NonNullable<Json>
           name?: string
           total?: number | null
           updated_at?: string
@@ -646,33 +840,34 @@ export type Database = {
       }
       people: {
         Row: {
-          detail: Json
+          detail: NonNullable<Json>
           first_year: number | null
           id: string
           last_year: number | null
-          light: Json
+          light: NonNullable<Json>
           name: string
           ord: number | null
           party: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          detail?: Json
+          detail?: NonNullable<Json>
           first_year?: number | null
           id: string
           last_year?: number | null
-          light: Json
+          light: NonNullable<Json>
           name: string
           ord?: number | null
           party?: string | null
           updated_at?: string
         }
         Update: {
-          detail?: Json
+          detail?: NonNullable<Json>
           first_year?: number | null
           id?: string
           last_year?: number | null
-          light?: Json
+          light?: NonNullable<Json>
           name?: string
           ord?: number | null
           party?: string | null
@@ -687,6 +882,7 @@ export type Database = {
           ord: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           id: string
           img: string
@@ -707,6 +903,7 @@ export type Database = {
           target: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           metric: string
           target: number
@@ -727,6 +924,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           platform?: string
@@ -745,15 +943,16 @@ export type Database = {
       }
       races: {
         Row: {
-          data: Json
+          data: NonNullable<Json>
           district: number | null
           id: string
           office: string
           state: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          data: Json
+          data: NonNullable<Json>
           district?: number | null
           id: string
           office: string
@@ -761,7 +960,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          data?: Json
+          data?: NonNullable<Json>
           district?: number | null
           id?: string
           office?: string
@@ -781,6 +980,7 @@ export type Database = {
           resolved_at: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -819,6 +1019,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           area?: string | null
           check_key?: string | null
@@ -855,7 +1056,7 @@ export type Database = {
         Row: {
           bill: string | null
           chamber: string
-          data: Json
+          data: NonNullable<Json>
           id: string
           nays: number | null
           ord: number | null
@@ -865,10 +1066,11 @@ export type Database = {
           voted_on: string | null
           yeas: number | null
         }
+        ComputedFields: never
         Insert: {
           bill?: string | null
           chamber: string
-          data: Json
+          data: NonNullable<Json>
           id: string
           nays?: number | null
           ord?: number | null
@@ -881,7 +1083,7 @@ export type Database = {
         Update: {
           bill?: string | null
           chamber?: string
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           nays?: number | null
           ord?: number | null
@@ -905,6 +1107,7 @@ export type Database = {
           ok: boolean
           service: string
         }
+        ComputedFields: never
         Insert: {
           alerted?: boolean
           changed_at?: string
@@ -929,6 +1132,49 @@ export type Database = {
         }
         Relationships: []
       }
+      signup_attribution: {
+        Row: {
+          click_ids: Json | null
+          created_at: string
+          landing_page: string | null
+          referrer: string | null
+          signup_source: string
+          user_id: string
+          utm_campaign: string | null
+          utm_content: string | null
+          utm_medium: string | null
+          utm_source: string | null
+          utm_term: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          click_ids?: Json | null
+          created_at?: string
+          landing_page?: string | null
+          referrer?: string | null
+          signup_source: string
+          user_id: string
+          utm_campaign?: string | null
+          utm_content?: string | null
+          utm_medium?: string | null
+          utm_source?: string | null
+          utm_term?: string | null
+        }
+        Update: {
+          click_ids?: Json | null
+          created_at?: string
+          landing_page?: string | null
+          referrer?: string | null
+          signup_source?: string
+          user_id?: string
+          utm_campaign?: string | null
+          utm_content?: string | null
+          utm_medium?: string | null
+          utm_source?: string | null
+          utm_term?: string | null
+        }
+        Relationships: []
+      }
       signups: {
         Row: {
           created_at: string
@@ -940,6 +1186,7 @@ export type Database = {
           org: string | null
           team_size: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -977,6 +1224,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           period_end?: string | null
@@ -1019,12 +1267,13 @@ export type Database = {
           page: string | null
           plan: string | null
           platform: string | null
-          replies: Json
+          replies: NonNullable<Json>
           status: string
           topic: string
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -1036,7 +1285,7 @@ export type Database = {
           page?: string | null
           plan?: string | null
           platform?: string | null
-          replies?: Json
+          replies?: NonNullable<Json>
           status?: string
           topic?: string
           updated_at?: string
@@ -1053,7 +1302,7 @@ export type Database = {
           page?: string | null
           plan?: string | null
           platform?: string | null
-          replies?: Json
+          replies?: NonNullable<Json>
           status?: string
           topic?: string
           updated_at?: string
@@ -1080,6 +1329,7 @@ export type Database = {
           tdate: string | null
           ticker: string | null
         }
+        ComputedFields: never
         Insert: {
           asset?: string | null
           chamber?: string | null
@@ -1120,7 +1370,7 @@ export type Database = {
       }
       user_prefs: {
         Row: {
-          alerts: Json
+          alerts: NonNullable<Json>
           bills: string[]
           dist: number[] | null
           following: string[]
@@ -1131,8 +1381,9 @@ export type Database = {
           user_id: string
           zip: string | null
         }
+        ComputedFields: never
         Insert: {
-          alerts?: Json
+          alerts?: NonNullable<Json>
           bills?: string[]
           dist?: number[] | null
           following?: string[]
@@ -1144,7 +1395,7 @@ export type Database = {
           zip?: string | null
         }
         Update: {
-          alerts?: Json
+          alerts?: NonNullable<Json>
           bills?: string[]
           dist?: number[] | null
           following?: string[]
@@ -1169,6 +1420,7 @@ export type Database = {
           updated_at: string
           voted_on: string | null
         }
+        ComputedFields: never
         Insert: {
           bill_key?: string | null
           chamber: string
@@ -1196,15 +1448,16 @@ export type Database = {
       vote_members: {
         Row: {
           cid: string
-          m: Json
+          m: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           cid: string
-          m: Json
+          m: NonNullable<Json>
         }
         Update: {
           cid?: string
-          m?: Json
+          m?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -1212,21 +1465,22 @@ export type Database = {
         Row: {
           cid: string
           i: number
-          rc: Json
+          rc: NonNullable<Json>
           roll: number | null
           v: string
         }
+        ComputedFields: never
         Insert: {
           cid: string
           i: number
-          rc: Json
+          rc: NonNullable<Json>
           roll?: number | null
           v: string
         }
         Update: {
           cid?: string
           i?: number
-          rc?: Json
+          rc?: NonNullable<Json>
           roll?: number | null
           v?: string
         }
@@ -1238,6 +1492,7 @@ export type Database = {
           state: string
           zip: string
         }
+        ComputedFields: never
         Insert: {
           districts: number[]
           state: string
@@ -1255,25 +1510,41 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      admin_activation: { Args: never; Returns: Json }
-      admin_db_stats: { Args: never; Returns: Json }
-      admin_overview: { Args: never; Returns: Json }
+      admin_activation: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_db_stats: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_import_spend: { Args: { p_rows: Json }; Returns: number }
+      admin_marketing: { Args: { p_days?: number }; Returns: Json }
+      admin_overview: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_users: {
         Args: { p_lim?: number; p_off?: number; p_only?: string; p_q?: string }
         Returns: Json
       }
       build_light: { Args: { kind: string }; Returns: Json }
+      cron_daily_metrics: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       get_light: { Args: { kind: string }; Returns: Json }
       get_light_json: { Args: { kind: string }; Returns: Json }
       is_pro: { Args: { uid: string }; Returns: boolean }
       member_lite: { Args: { d: Json }; Returns: Json }
-      my_plan: { Args: never; Returns: Json }
-      refresh_light_cache: { Args: never; Returns: undefined }
-      refresh_seo_flags: { Args: never; Returns: undefined }
+      my_plan: { Args: Record<PropertyKey, never>; Returns: Json }
+      record_attribution: { Args: { p: Json }; Returns: undefined }
+      refresh_light_cache: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      refresh_seo_flags: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       refresh_trade_feed: { Args: { backfill?: boolean }; Returns: number }
-      refresh_vote_index: { Args: never; Returns: undefined }
+      refresh_vote_index: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       refresh_vote_rows: { Args: { p_cid: string }; Returns: undefined }
-      start_trial: { Args: never; Returns: Json }
+      start_trial: { Args: Record<PropertyKey, never>; Returns: Json }
       vote_slice: { Args: { cid: string; roll: number }; Returns: Json }
       vote_slice_full: { Args: { cid: string; roll: number }; Returns: Json }
     }

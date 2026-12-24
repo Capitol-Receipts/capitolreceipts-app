@@ -40,8 +40,8 @@ const jobs = {
   'function-alerts': async () => {
     const token = process.env.SUPABASE_ACCESS_TOKEN; if (!token) return { skipped: 'SUPABASE_ACCESS_TOKEN not set' };
     const ref = 'hxgckcriehvrolwnabpd', end = new Date(), start = new Date(+end - 3600e3);
-    const sql = 'select m.function_id as fn, count(*) as n from function_edge_logs cross join unnest(metadata) as m cross join unnest(m.response) as r where r.status_code >= 500 group by fn order by n desc';
-    const r = await get(`https://api.supabase.com/v1/projects/${ref}/analytics/endpoints/logs.all?` + new URLSearchParams({ sql, iso_timestamp_start: start.toISOString(), iso_timestamp_end: end.toISOString() }), 30000, { headers: { Authorization: 'Bearer ' + token } });
+    const sql = "select log_attributes['function_id'] as fn, count(*) as n from logs where log_attributes['function_id'] != '' and toInt32OrZero(log_attributes['response.status_code']) >= 500 group by fn order by n desc";
+    const r = await get(`https://api.supabase.com/v1/projects/${ref}/analytics/endpoints/logs?` + new URLSearchParams({ sql, iso_timestamp_start: start.toISOString(), iso_timestamp_end: end.toISOString() }), 30000, { headers: { Authorization: 'Bearer ' + token } });
     if (!r.ok) throw new Error('logs API answered ' + r.status);
     const bad = ((await r.json()).result || []).filter((x) => Number(x.n) >= 3);
     if (bad.length) throw new Error(bad.length + ' edge function(s) failing: ' + bad.map((x) => x.fn).join(', '));

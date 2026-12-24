@@ -29,8 +29,9 @@ function upstream(path, range, count) {
 
 let lastNotify = 0;
 function notifyDown() { // the monitor checks the database itself before emailing
-  if (Date.now() - lastNotify < 300e3) return; lastNotify = Date.now();
-  const r = https.request({ host: HOST, path: '/functions/v1/uptime?db=1', method: 'POST', timeout: 15000, headers: { 'Content-Type': 'application/json', 'Content-Length': 2 } }, (res) => res.resume());
+  const sk = process.env.SUPABASE_SECRET_KEY;
+  if (!sk || Date.now() - lastNotify < 300e3) return; lastNotify = Date.now();
+  const r = https.request({ host: HOST, path: '/functions/v1/uptime?db=1', method: 'POST', timeout: 15000, headers: { apikey: sk, 'Content-Type': 'application/json', 'Content-Length': 2 } }, (res) => res.resume());
   r.on('error', () => {}); r.on('timeout', () => r.destroy()); r.end('{}');
 }
 

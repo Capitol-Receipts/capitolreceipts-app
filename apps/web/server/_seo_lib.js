@@ -26,7 +26,7 @@ const pauseDb = () => {
   FAILS = FAILS.filter((t) => now - t < 30e3); FAILS.push(now);
   if (FAILS.length < 3) return;
   DB_PAUSE = Date.now() + 20e3;
-  if (Date.now() - lastNotify > 300e3) { lastNotify = Date.now(); fetch(SB.replace('/rest/v1/', '/functions/v1/uptime?db=1'), { method: 'POST', body: '{}', signal: AbortSignal.timeout(15000) }).catch(() => {}); }
+  if (Date.now() - lastNotify > 300e3 && process.env.SUPABASE_SECRET_KEY) { lastNotify = Date.now(); fetch(SB.replace('/rest/v1/', '/functions/v1/uptime?db=1'), { method: 'POST', headers: { apikey: process.env.SUPABASE_SECRET_KEY, 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(15000) }).catch(() => {}); }
 };
 async function q(p, opt = {}) {
   if (Date.now() < DB_PAUSE) throw new Error(p.split('?')[0] + ' paused');

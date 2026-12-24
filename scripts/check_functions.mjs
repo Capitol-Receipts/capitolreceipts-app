@@ -6,10 +6,12 @@ const limit = Number(process.env.MAX_ERRORS_PER_HOUR || 3);
 if (!token) { console.log('::notice::SUPABASE_ACCESS_TOKEN is not set; skipping the function error check'); process.exit(0); }
 
 const end = new Date(), start = new Date(end - 3600e3);
-const sql = `select m.function_id as fn, count(*) as n
-  from function_edge_logs cross join unnest(metadata) as m cross join unnest(m.response) as r
-  where r.status_code >= 500 group by fn order by n desc`;
-const url = `https://api.supabase.com/v1/projects/${ref}/analytics/endpoints/logs.all?` +
+const sql = `select log_attributes['function_id'] as fn, count(*) as n
+  from logs
+  where log_attributes['function_id'] != ''
+    and toInt32OrZero(log_attributes['response.status_code']) >= 500
+  group by fn order by n desc`;
+const url = `https://api.supabase.com/v1/projects/${ref}/analytics/endpoints/logs?` +
   new URLSearchParams({ sql, iso_timestamp_start: start.toISOString(), iso_timestamp_end: end.toISOString() });
 const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
 if (!res.ok) { console.log(`::error::Supabase logs API answered ${res.status}`); process.exit(1); }

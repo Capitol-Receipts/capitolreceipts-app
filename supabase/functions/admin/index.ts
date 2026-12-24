@@ -263,7 +263,12 @@ Deno.serve(async (req) => {
         if (RESEND) {
           try {
             const r = await fetch("https://api.resend.com/emails?limit=50", { headers: { Authorization: `Bearer ${RESEND}` } });
-            if (r.ok) recent = ((await r.json()).data || []).map((e: any) => ({ at: e.created_at, to: (e.to || []).join(", "), subject: e.subject, from: e.from, status: e.last_event }));
+            if (r.ok) {
+              const own = (s: unknown) => typeof s === "string" && /capitolreceipts\.com\b/i.test(s);
+              recent = ((await r.json()).data || [])
+                .filter((e: any) => own(e.from) || (Array.isArray(e.to) ? e.to.some(own) : own(e.to)))
+                .map((e: any) => ({ at: e.created_at, to: (Array.isArray(e.to) ? e.to : [e.to].filter(Boolean)).join(", "), subject: e.subject, from: e.from, status: e.last_event }));
+            }
           } catch { /* optional */ }
         }
         return json({ billing, alerts, recent, resend: !!RESEND });
