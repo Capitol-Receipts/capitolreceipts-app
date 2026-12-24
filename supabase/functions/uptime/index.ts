@@ -62,10 +62,29 @@ async function email(subject: string, lines: string[]) {
     body: JSON.stringify({ from: "Capitol Receipts Monitor <alerts@capitolreceipts.com>", to: [TO], subject, html }) }).catch(() => {});
 }
 
+const SECRET_KEYS = (() => { try { return Object.values(JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}")).map(String); } catch { return []; } })();
+const CRON_SECRET = Deno.env.get("CRON_SECRET") || "";
+function authorized(req: Request) {
+  const h = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || req.headers.get("apikey") || "";
+  if (!h || h.startsWith("sb_publishable_")) return false;
+  return h === SERVICE || SECRET_KEYS.includes(h) || (!!CRON_SECRET && h === CRON_SECRET);
+}
+let lastDbCheck = 0;
+
 Deno.serve(async (req) => {
   const url = new URL(req.url);
+  if (req.method === "GET") {
+    const db = createClient(URL_, SERVICE, { auth: { persistSession: false } });
+    const { data, error } = await db.from("service_status").select("service,label,ok,last_ms,checked_at");
+    if (error) return Response.json({ ok: false, error: error.message }, { status: 503 });
+    return Response.json({ ok: (data || []).every((r: any) => r.ok), services: data || [] });
+  }
+  if (req.method !== "POST") return Response.json({ error: "method not allowed" }, { status: 405 });
+  if (!authorized(req)) return Response.json({ error: "unauthorized" }, { status: 401 });
   // The website calls ?db=1 when its database requests fail. Confirm before alerting, so a stray call can't send email.
   if (url.searchParams.get("db") === "1") {
+    if (Date.now() - lastDbCheck < 60e3) return Response.json({ db: "throttled" });
+    lastDbCheck = Date.now();
     if (await dbAnswers()) return Response.json({ db: "ok" });
     await dbDownEmail("pages on the site started failing");
     return Response.json({ db: "down", alerted: true });
