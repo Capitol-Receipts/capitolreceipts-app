@@ -46,7 +46,7 @@ ${leaders.filter(Boolean).join('\n')}
 - [Stocks traded by members of Congress](${SITE}/stocks): one page per stock, listing every member who traded it since January 2025
 - [Stock trades by the President and cabinet officials](${SITE}/official-trades): OGE Form 278-T reports posted since January 2025, one page per official
 - [Monthly reports](${SITE}/reports): Congress stock trades month by month, with top traders, top stocks and the biggest trades
-- [Guides](${SITE}/guides): plain-English answers on the STOCK Act, PAC limits and how to look up trades
+- [Guides](${SITE}/guides): plain-English answers on Capitol trades, the STOCK Act, PAC limits and how to look up trades
 - [En español](${SITE}/es/members)
 
 ## Page addresses
