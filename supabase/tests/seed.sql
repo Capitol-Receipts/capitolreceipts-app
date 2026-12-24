@@ -58,6 +58,7 @@ insert into public.judges (id, name, data) values ('t', 'Test', '{}');
 insert into public.trade_feed (key, member_id) values ('t', 'T000001');
 insert into public.vote_index (key, congress, chamber, roll) values ('119-H-1', 119, 'H', 1);
 insert into public.service_status (service, label, ok) values ('test', 'Test', true);
+insert into public.sal_hub_announcements (title, body) values ('test', 'seed');
 -- vote_rows and vote_members are queued by the congress_votes trigger and drained by pg_cron
 select private.drain_vote_rows_dirty();
 
