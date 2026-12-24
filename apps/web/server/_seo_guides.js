@@ -25,6 +25,33 @@ const faq = qa => ({ '@context': 'https://schema.org', '@type': 'FAQPage', mainE
 const faqHtml = qa => sec('Common questions', qa.map(([qq, aa]) => `<h3>${esc(qq)}</h3><p>${esc(aa)}</p>`).join(''));
 
 const GUIDES = {
+  'capitol-trades': {
+    short: 'How to track Capitol trades',
+    async build() {
+      const n = await stockNums();
+      const t = n.traders[0];
+      const lead = `Capitol trades are the stock purchases, sales and exchanges that members of Congress report on public Periodic Transaction Reports. You can track them from the official House and Senate filings, or on Capitol Receipts. Since January 2025, ${num(n.traders.length)} current members reported ${num(n.trades)} trades.`;
+      const desc = 'How to track Capitol trades from Periodic Transaction Reports, STOCK Act deadlines, dollar ranges, filing delays and official House and Senate filings.';
+      const qa = [
+        ['What are Capitol trades?', 'Capitol trades are the stock and similar investment trades that members of Congress report for themselves, their spouses and their dependent children. Those reports are public.'],
+        ['Where can I find official Capitol trade filings?', 'House members file Periodic Transaction Reports with the Clerk of the House. Senators file them with the Secretary of the Senate. Both post the reports online.'],
+        ['What does a Periodic Transaction Report show?', 'Each trade line shows the asset, whether it was a purchase, sale or exchange, the trade date, a dollar range and whose account it was in. It does not show the exact amount or the share price.'],
+        ['How long do members have to report a Capitol trade?', 'The STOCK Act requires a report within 30 days of the member learning about the trade, and no later than 45 days after the trade date.'],
+        ['Why are Capitol trade amounts shown as ranges?', 'The forms ask for a dollar range, such as $1,001 to $15,000 or $50,001 to $100,000, not the exact amount.'],
+        ['Why can a trade appear weeks after it happened?', 'Members have up to 45 days to file. The date on the trade is the day it happened. The public report can come later, so recent months keep growing as new filings arrive.'],
+      ];
+      return { h1: 'Capitol Trades: How to Track Congressional Stock Trades', lead, desc, qa, body: `
+${facts([['Reporting threshold', 'Over $1,000'], ['Deadline', '45 days after the trade'], ['Amounts', 'Dollar ranges'], ['Trades reported since 2025', num(n.trades)]])}
+${sec('What Capitol trades are', `<p>Capitol trades are the public record of stock trades by members of Congress. Trading is legal. The STOCK Act requires members to report each covered trade over $1,000. The same reports cover trades by a spouse or dependent child. For the lookup steps on a single member, see ${a('/guides/congress-stock-trades', 'how to look up a member of Congress’s stock trades')}.</p>`)}
+${sec('What a Periodic Transaction Report shows', `<p>A Periodic Transaction Report, often called a PTR, is the form members file when they buy, sell or exchange a covered investment. Each line lists the asset, the type of trade, the trade date, a dollar range and the owner of the account. The owner is marked as the member, a spouse, a joint account or a dependent child. The form does not list the exact dollar amount, the number of shares or the price.</p><p>House reports also record the date the member was notified of the trade. That notice date matters when a broker or a family member made the trade and the member learned about it later. Senate reports list the trade date, owner, asset, type and amount range.</p>`)}
+${sec('Reporting deadlines under the STOCK Act', `<p>Members must report a covered trade within 30 days of learning about it, and never more than 45 days after the trade date. The usual penalty for a late report is a $200 late fee. The law does not ban members from owning or trading stocks. For the full rules, read ${a('/guides/stock-act', 'what the STOCK Act requires')}.</p>`)}
+${sec('How to read trade ranges', `<p>A reported range is a band, not a precise figure. Common bands include $1,001 to $15,000, $15,001 to $50,000 and $50,001 to $100,000. Larger trades use higher bands, and the top band is reported as over a set amount. Two trades in the same band can differ by thousands of dollars. Totals on Capitol Receipts add the low ends and the high ends of those bands, so a total is also a range.</p>`)}
+${sec('How to read filing delays', `<p>The date on a trade is the day the trade happened. The filing date is the day the report became public. Those two dates can be weeks apart, and still fall inside the 45 day window. A trade from last month may not appear until the report is filed. The ${a('/reports', 'monthly reports')} note that recent months grow as later filings arrive. Paper reports can take longer to itemize. Capitol Receipts lists paper filings on the member’s page and does not count those trades until they are itemized.</p>`)}
+${sec('How to track Capitol trades on Capitol Receipts', `<p>Search for a member by name, or ${a('/states', 'pick a state')} to find your senators and representative. Each member page lists reported trades since January 2025, with the trade date, asset, type, dollar range and account owner. The same page links to the original House Clerk or Senate filing. To see who traded a company, open its ${a('/stocks', 'stock page')}. For the newest filings across Congress, open ${a('/this-week', 'this week in Congress')}.</p>`)}
+${sec('How to look across Congress', `<p>Use the ${a('/rankings/most-stock-trades', 'most stock trades ranking')} to see which members reported the most trades. ${t ? `${a(P('member', t.id, t.name), who(t))} <small>${esc(seat(t))}</small> leads with ${num(t.tradeN)} trades since January 2025.` : ''} The ${a('/rankings/committee-tied-trades', 'ranking of trades tied to their committees')} counts trades in industries a member’s committees oversee. That flag is a jurisdiction match, not a finding of wrongdoing. The ${a('/reports', 'monthly reports')} sum up each month’s trades, top traders and most traded stocks.</p>`)}
+${sec('Members with the most trades', rows(n.traders.slice(0, 10).map(m => [`${a(P('member', m.id, m.name), who(m))} <small>${esc(seat(m))}</small>`, `${num(m.tradeN)} trades`])))}` };
+    },
+  },
   'congress-stock-trades': {
     short: 'How to look up a member of Congress’s stock trades',
     async build() {
@@ -42,7 +69,7 @@ ${facts([['Trades reported since 2025', num(n.trades)], ['Members who traded', n
 ${sec('1. Find the member', `<p>Search by name, or ${a('/states', 'pick your state')} to see your senators and representative. Every member has a page, and the stock trades section lists each trade with the date, the stock, whether it was a purchase or sale, the dollar range and whose account it was in.</p>`)}
 ${sec('2. Read a trade', `<p>A trade line looks like this: <i>bought Apple Inc. (AAPL), Mar 3, 2026, $1,001–$15,000, spouse</i>. The date is when the trade happened. The report itself can come up to 45 days later. “Spouse” or “dependent child” means the trade was in a family member’s account.</p>`)}
 ${sec('3. Check the original filing', `<p>Each member’s page links to the original reports on the House Clerk or Senate site, so you can see the form exactly as it was filed. When a member files an amended report, the corrected trade replaces the original here.</p>`)}
-${sec('4. Look across Congress', `<p>To see who trades the most, use the ${a('/rankings/most-stock-trades', 'most stock trades ranking')}. ${t ? `${a(P('member', t.id, t.name), who(t))} <small>${esc(seat(t))}</small> leads with ${num(t.tradeN)} trades since January 2025.` : ''} To see who traded a specific company, open its ${a('/stocks', 'stock page')}. The ${a('/reports', 'monthly reports')} sum up each month.</p>`)}
+${sec('4. Look across Congress', `<p>To see who trades the most, use the ${a('/rankings/most-stock-trades', 'most stock trades ranking')}. ${t ? `${a(P('member', t.id, t.name), who(t))} <small>${esc(seat(t))}</small> leads with ${num(t.tradeN)} trades since January 2025.` : ''} To see who traded a specific company, open its ${a('/stocks', 'stock page')}. The ${a('/reports', 'monthly reports')} sum up each month. For Periodic Transaction Reports, dollar ranges and filing delays, see ${a('/guides/capitol-trades', 'how to track Capitol trades')}.</p>`)}
 ${sec('Members with the most trades', rows(n.traders.slice(0, 10).map(m => [`${a(P('member', m.id, m.name), who(m))} <small>${esc(seat(m))}</small>`, `${num(m.tradeN)} trades`])))}` };
     },
   },
@@ -110,7 +137,7 @@ async function page(id) {
   // the guides' numbers come from the trade and FEC data: their date is the date that data last changed
   const [o, meta] = await Promise.all([g.build(), L.META(['asOf'])]), path = `/guides/${id}`;
   const asOf = (meta.asOf || {}).ptr, updated = L.isoOf(asOf);
-  return { title: title(o.h1), desc: clamp(o.lead, 158), path, route: null, ogType: 'article', crumbs: [['Guides', L.abs('/guides')], [o.h1, null]],
+  return { title: title(o.h1), desc: clamp(o.desc || o.lead, 158), path, route: null, ogType: 'article', crumbs: [['Guides', L.abs('/guides')], [o.h1, null]],
     ld: [{ '@context': 'https://schema.org', '@type': 'Article', headline: o.h1, description: clamp(o.lead, 300), url: L.abs(path), dateModified: updated || undefined,
       author: { '@type': 'Organization', name: 'Capitol Receipts', url: L.SITE + '/' }, publisher: { '@type': 'Organization', name: 'Capitol Receipts', logo: { '@type': 'ImageObject', url: L.SITE + '/img/logo-512.png' } } }, faq(o.qa)],
     body: `<p class="sr-sub">Guide${updated ? ` · Updated ${esc(date(asOf))}` : ''}</p><h1>${esc(o.h1)}</h1><p class="sr-lead">${esc(o.lead)}</p>${o.body}
@@ -119,7 +146,7 @@ ${sec('More guides', cols(Object.entries(GUIDES).filter(([s]) => s !== id).map((
 ${note('Numbers on this page come from House and Senate trade reports and FEC filings and update daily.')}` };
 }
 async function hub() {
-  const lead = 'Short, plain-English answers about money in Congress: stock trades, the STOCK Act, PACs and who owns what, with numbers that update daily.';
+  const lead = 'Short, plain-English answers about money in Congress: Capitol trades, stock trades, the STOCK Act, PACs and who owns what, with numbers that update daily.';
   return { title: title('Guides: Stock Trades, PACs and Money in Congress'), desc: lead, path: '/guides', route: null, crumbs: [['Guides', null]],
     ld: [{ '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Guides', description: lead, url: L.abs('/guides') }],
     body: `<h1>Guides</h1><p class="sr-lead">${esc(lead)}</p>${rows(Object.entries(GUIDES).map(([s, g]) => [a(`/guides/${s}`, g.short), '']))}` };
