@@ -217,5 +217,14 @@ window.addEventListener('click',e=>{
   let q=null;try{q=new URLSearchParams(location.search).get('go');const pm=/^\/go\/([^/]+)/.exec(location.pathname);if(pm)q=decodeURIComponent(pm[1])}catch(e){}
   if(!q||q==='help'||!/^[a-z]+(:[\w.:%-]*)?$/i.test(q))return; /* help: the Help & support form (support.js). Any other app screen (shared links use ?go=<screen>) */
   try{const u=new URL(location.href);u.searchParams.delete('go');if(!/^\/go\//.test(u.pathname))history.replaceState(null,'',u.pathname+u.search+u.hash)}catch(e){}
-  const t0=Date.now(),iv=setInterval(()=>{if((typeof byId!=='undefined'&&byId&&Object.keys(byId).length&&!window.__HOLD)||Date.now()-t0>20000){clearInterval(iv);if((/^(home|search|following|more)$/.test(q)||/^(rank|f|hist|lobbying|committees|bills|party):/.test(q))&&typeof navGo==='function'){navGo(q);return}S.stack=[];S.tab='more';go(q)}},150);
+  /* Tab screens (home, search, following, more) are tabs, not pages: open the tab itself. "following" (My Reps) is only
+     for signed-in accounts, and the saved sign-in is restored asynchronously, so wait until that check has finished
+     (ACCT.ready) before deciding. Signed out, offer the same sign-in sheet the My Reps tab shows. */
+  const tab=/^(home|search|following|more)$/.test(q);
+  const t0=Date.now(),iv=setInterval(()=>{
+    const dataOk=(typeof byId!=='undefined'&&byId&&Object.keys(byId).length&&!window.__HOLD),authOk=typeof ACCT==='undefined'||ACCT.ready||Date.now()-t0>15000;
+    if((dataOk&&(!tab||authOk))||Date.now()-t0>20000){clearInterval(iv);
+      if(tab){const k=(q==='following'&&typeof signedIn==='function'&&!signedIn())?null:q;S.stack=[];S.tab=k||'home';S.limit=60;if(k==='search')S.focusSearch=true;render();scrollTo(0,0);
+        if(!k&&typeof authSheet==='function')authSheet('in','Sign in to save your representatives and the people you follow.');return}
+      if(/^(rank|f|hist|lobbying|committees|bills|party):/.test(q)&&typeof navGo==='function'){navGo(q);return}S.stack=[];S.tab='more';go(q)}},150);
 })();
