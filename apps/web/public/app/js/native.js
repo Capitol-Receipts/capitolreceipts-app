@@ -7,9 +7,9 @@ Everywhere (web and app): "Delete my account" in Account, which removes the acco
 const NATIVE=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
 const plug=n=>{try{return (window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins[n])||(window.Capacitor&&window.Capacitor.registerPlugin&&window.Capacitor.registerPlugin(n))}catch(e){return null}};
 // RevenueCat public iOS SDK key (safe to ship in an app; it can only read and buy for the signed-in user). Set when the RevenueCat project exists.
-const RC_IOS_KEY=window.__CR_RC_KEY||''; // the Expo app injects it; the Capacitor shell can set it here
+const RC_IOS_KEY='appl_GJhdbefaRcXgcMOvvuEIZUAVoFI'; // public iOS SDK key; Expo can override via window.__CR_RC_KEY
 // RevenueCat public Android SDK key (goog_...). Set when the Google Play app exists in RevenueCat.
-const RC_ANDROID_KEY=window.__CR_RC_ANDROID_KEY||''; // the Expo app injects it once EXPO_PUBLIC_RC_ANDROID_KEY is set
+const RC_ANDROID_KEY='goog_dxdiDSKxgfjiPuFSXWDbXNCKlER'; // public Android SDK key; Expo can override via window.__CR_RC_ANDROID_KEY
 const PLAT=NATIVE&&window.Capacitor.getPlatform?window.Capacitor.getPlatform():'web',ANDROID=PLAT==='android';
 const STORE=ANDROID?{name:'Google Play',acct:'Google Play account',manage:'https://play.google.com/store/account/subscriptions?package=com.capitolreceipts.app',where:'Google Play › Payments & subscriptions › Subscriptions'}
   :{name:'the App Store',acct:'Apple ID',manage:'https://apps.apple.com/account/subscriptions',where:'Settings › your name › Subscriptions'};
@@ -146,7 +146,7 @@ if(NATIVE){
 const RC_ENTITLEMENT='capitol_receipts_pro';
 const rcHasPro=r=>!!(r&&r.customerInfo&&r.customerInfo.entitlements&&r.customerInfo.entitlements.active&&r.customerInfo.entitlements.active[RC_ENTITLEMENT]);
 async function iosConfigure(){
-  const KEY=ANDROID?RC_ANDROID_KEY:RC_IOS_KEY,RC=plug('Purchases');if(!RC||!KEY)return null;
+  const KEY=ANDROID?(window.__CR_RC_ANDROID_KEY||RC_ANDROID_KEY):(window.__CR_RC_KEY||RC_IOS_KEY),RC=plug('Purchases');if(!RC||!KEY)return null;
   if(!IOS.configured){await RC.configure({apiKey:KEY,appUserID:ACCT.user?ACCT.user.id:undefined});IOS.configured=true}
   else if(ACCT.user)try{await RC.logIn({appUserID:ACCT.user.id})}catch(e){}
   return RC;
