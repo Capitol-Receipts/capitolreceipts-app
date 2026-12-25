@@ -6,6 +6,7 @@
 // Needs RESEND_API_KEY. ALERT_EMAIL optional (defaults to admin@squaredawaylabs.com).
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { syncRoadmap } from "./roadmap.ts";
+import { capitolPoster, htmlToText } from "../_shared/email-poster.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 // Server key: the new secret key (SUPABASE_SECRET_KEYS, named "default") only. The old service_role key is no
@@ -56,10 +57,8 @@ async function dbDownEmail(why: string) {
 
 async function email(subject: string, lines: string[]) {
   if (!RESEND) return;
-  const html = `<div style="font:15px/1.55 -apple-system,Segoe UI,Arial,sans-serif;color:#1f2937;max-width:560px">${lines.map((l) => `<p style="margin:0 0 10px">${l}</p>`).join("")}
-<p style="margin:16px 0 0;color:#6b7280;font-size:13px">Checked every 5 minutes. Live status: <a href="https://admin.capitolreceipts.com/">admin portal</a> · <a href="https://www.capitolreceipts.com/support">public status</a>.</p></div>`;
-  await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: "Capitol Receipts Monitor <alerts@capitolreceipts.com>", to: [TO], subject, html }) }).catch(() => {});
+  const html = capitolPoster({ title: subject, preheader: lines[0] || subject, kicker: "MONITOR", art: "dome", body: lines.map((l) => `<p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#031C42">${l}</p>`).join(""), foot: `Checked every 5 minutes. Live status: <a href="https://admin.capitolreceipts.com/" style="color:#2557A8">admin portal</a> | <a href="https://www.capitolreceipts.com/support" style="color:#2557A8">public status</a>.` });
+  await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" }, body: JSON.stringify({ from: "Capitol Receipts Monitor <alerts@capitolreceipts.com>", to: [TO], subject, html, text: htmlToText(html) }) }).catch(() => {});
 }
 
 const SECRET_KEYS = (() => { try { return Object.values(JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}")).map(String); } catch { return []; } })();

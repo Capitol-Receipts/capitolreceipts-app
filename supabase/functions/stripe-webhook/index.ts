@@ -4,7 +4,7 @@
 // Needs STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET and RESEND_API_KEY (GA_API_SECRET optional, for Google Analytics).
 // Events: checkout.session.completed, customer.subscription.created/updated/deleted, invoice.paid,
 // invoice.payment_failed, invoice.upcoming, customer.subscription.trial_will_end.
-import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import { htmlToText, createClient } from "npm:@supabase/supabase-js@2.45.4";
 import * as M from "./emails.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -251,7 +251,7 @@ async function send(db: DB, ev: any) {
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json", "Idempotency-Key": ev.id },
-    body: JSON.stringify({ from: FROM, to: [e.email], reply_to: REPLY_TO, subject: e.msg.subject, html: e.msg.html }),
+    body: JSON.stringify({ from: FROM, to: [e.email], reply_to: REPLY_TO, subject: e.msg.subject, html: e.msg.html, text: htmlToText(e.msg.html) }),
   });
   if (!r.ok) {
     await db.from("billing_email_log").delete().eq("event_id", ev.id);

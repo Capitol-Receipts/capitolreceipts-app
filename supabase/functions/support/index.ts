@@ -4,6 +4,7 @@
 // Spam limits: hidden honeypot field, length checks, at most 5 requests an hour per connection and per email address.
 // Needs RESEND_API_KEY. SUPPORT_INBOX optional (defaults to admin@squaredawaylabs.com).
 import { parseBody, supportBody } from "../_shared/schemas.ts";
+import { capitolPoster, htmlToText } from "../_shared/email-poster.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -33,12 +34,10 @@ async function sha(s: string) {
 async function send(to: string, subject: string, html: string, replyTo: string, key: string) {
   const r = await fetch("https://api.resend.com/emails", { method: "POST",
     headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json", "Idempotency-Key": key },
-    body: JSON.stringify({ from: FROM, to: [to], reply_to: replyTo, subject, html }) });
+    body: JSON.stringify({ from: FROM, to: [to], reply_to: replyTo, subject, html, text: htmlToText(html) }) });
   if (!r.ok) throw new Error(`Resend ${r.status} ${(await r.text()).slice(0, 160)}`);
 }
-const card = (title: string, body: string) => `<div style="background:#f3f4f6;padding:24px 12px"><table role="presentation" width="100%" style="max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:24px 28px"><tr><td>
-<div style="font:800 18px ${F}"><span style="background:#c8323a;color:#fff;padding:2px 6px;border-radius:4px">Capitol</span> Receipts</div>
-<h1 style="font:800 22px/1.3 ${F};color:#0f1f40;margin:18px 0 8px">${title}</h1>${body}</td></tr></table></div>`;
+const card = (title: string, body: string) => capitolPoster({ title, preheader: title, kicker: "SUPPORT", art: "dome", body, foot: "Capitol Receipts Support. Reply directly to continue the conversation." });
 const p = (t: string) => `<p style="margin:0 0 12px;font:15px/1.55 ${F};color:#1f2937">${t}</p>`;
 
 Deno.serve(async (req) => {
