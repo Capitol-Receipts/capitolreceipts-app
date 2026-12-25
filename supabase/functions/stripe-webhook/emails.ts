@@ -1,9 +1,11 @@
 // Branded billing emails (receipt, failed payment, renewal reminder, cancellation scheduled, Pro ended).
 // Same look as the account emails in supabase/templates. Each builder returns { subject, preheader, html }.
 
-export const APP = "https://app.capitolreceipts.com";
-const F = "-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif";
-export const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
+import { APP_URL, SANS, capitolButton, capitolPoster, capitolRows, esc as escHtml, htmlToText } from "../_shared/email-poster.ts";
+export const APP = APP_URL;
+const F = SANS;
+export const esc = escHtml;
+export { htmlToText };
 export const usd = (cents: number) => "$" + (cents / 100).toFixed(cents % 100 ? 2 : 0);
 export const day = (sec: number) => new Date(sec * 1000).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 
@@ -11,28 +13,10 @@ export type Plan = "monthly" | "yearly";
 const planName = (p: Plan) => p === "yearly" ? "Pro · yearly" : "Pro · monthly";
 const planPhrase = (p: Plan) => p === "yearly" ? "your yearly Pro plan" : "your monthly Pro plan";
 
-const button = (href: string, label: string) =>
-  `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0 6px"><tr><td style="background:#0f1f40;border-radius:10px"><a href="${href}" style="display:inline-block;padding:13px 22px;font:700 15px ${F};color:#ffffff;text-decoration:none">${label}</a></td></tr></table>`;
-
-const rows = (items: [string, string][]) =>
-  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0 4px;border-top:1px solid #e6e8ec">${items.map(([k, v], i) =>
-    `<tr><td style="padding:11px 0;border-bottom:1px solid #e6e8ec;font:14.5px ${F};color:#6b7280">${k}</td><td align="right" style="padding:11px 0;border-bottom:1px solid #e6e8ec;font:${i === 0 ? "700 " : ""}14.5px ${F};color:#0f1f40">${v}</td></tr>`).join("")}</table>`;
-
+const button = (href: string, label: string) => capitolButton(href, label, "navy");
+const rows = (items: [string, string][]) => capitolRows(items);
 function shell(o: { title: string; preheader: string; pro?: boolean; body: string; foot: string }) {
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(o.title)}</title></head>
-<body style="margin:0;padding:0;background:#f3f4f6">
-<span style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(o.preheader)}</span>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f6"><tr><td align="center" style="padding:28px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden">
-<tr><td style="background:#0f1f40;padding:18px 28px"><span style="font:800 18px ${F};color:#ffffff"><span style="background:#c8323a;padding:2px 7px;border-radius:5px">Capitol</span> Receipts</span>${o.pro ? `<span style="font:700 11px ${F};background:#ffffff;color:#0f1f40;padding:3px 8px;border-radius:999px;margin-left:8px;vertical-align:2px">PRO</span>` : ""}</td></tr>
-<tr><td style="padding:28px 28px 8px">
-<h1 style="margin:0 0 10px;font:800 24px/1.25 ${F};color:#0f1f40">${o.title}</h1>
-${o.body}
-</td></tr>
-<tr><td style="padding:18px 28px 26px"><p style="margin:0;padding-top:16px;border-top:1px solid #e6e8ec;font:12.5px/1.55 ${F};color:#6b7280">${o.foot}</p></td></tr>
-</table>
-<p style="margin:14px 0 0;font:12px/1.5 ${F};color:#6b7280">Capitol Receipts · Squared Away Labs LLC<br><a href="${APP}" style="color:#6b7280">app.capitolreceipts.com</a> · <a href="https://www.capitolreceipts.com/terms" style="color:#6b7280">Terms</a> · <a href="https://www.capitolreceipts.com/privacy" style="color:#6b7280">Privacy</a></p>
-</td></tr></table></body></html>`;
+  return capitolPoster({ ...o, art: "receipt", kicker: o.pro ? "PRO BILLING" : "BILLING" });
 }
 const p = (t: string) => `<p style="margin:0 0 12px;font:16px/1.55 ${F};color:#1f2937">${t}</p>`;
 const small = (t: string) => `<p style="margin:14px 0 0;font:13.5px/1.55 ${F};color:#6b7280">${t}</p>`;

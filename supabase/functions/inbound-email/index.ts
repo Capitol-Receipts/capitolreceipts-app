@@ -4,6 +4,7 @@
 // normal reply from Gmail goes straight back to them.
 // Needs RESEND_API_KEY and RESEND_WEBHOOK_SECRET (the whsec_... signing secret of the Resend webhook).
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import { capitolPoster, htmlToText } from "../_shared/email-poster.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 // Server key: the new secret key (SUPABASE_SECRET_KEYS, named "default") only. The old service_role key is no
@@ -60,12 +61,10 @@ Deno.serve(async (req) => {
   const ref = row ? `CR-${row.id}` : "email";
 
   const atts = (d.attachments || []).map((a: any) => esc(a.filename)).join(", ");
-  const fwd = `<div style="font:15px/1.55 ${F};color:#1f2937;max-width:640px">
-<p style="margin:0 0 10px;color:#6b7280;font-size:13px">${esc(ref)} · sent to ${esc(to.join(", "))} · from ${esc(d.from)}${atts ? ` · attachments: ${atts} (open in Resend › Inboxes)` : ""}. Reply to this email to answer them.</p>
-<hr style="border:0;border-top:1px solid #e6e8ec;margin:0 0 14px">${html || `<div style="white-space:pre-wrap">${esc(text)}</div>`}</div>`;
+  const fwd = capitolPoster({ title: `Inbound [${ref}]`, preheader: String(d.subject || "New inbound email").slice(0, 140), kicker: "INBOUND", art: "dome", body: `<p style="margin:0 0 14px;color:#475569;font-size:13px">${esc(ref)} | sent to ${esc(to.join(", "))} | from ${esc(d.from)}${atts ? ` | attachments: ${atts}` : ""}</p><div style="font-size:15px;line-height:1.6;color:#031C42">${html || `<div style="white-space:pre-wrap">${esc(text)}</div>`}</div>`, foot: "Reply directly to this email to answer them." });
   const r = await fetch("https://api.resend.com/emails", { method: "POST",
     headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json", "Idempotency-Key": `inbound-${d.email_id}` },
-    body: JSON.stringify({ from: "Capitol Receipts Inbox <support@capitolreceipts.com>", to: [INBOX], reply_to: from, subject: `[${ref}] ${d.subject || "(no subject)"}`.slice(0, 250), html: fwd }) });
+    body: JSON.stringify({ from: "Capitol Receipts Inbox <support@capitolreceipts.com>", to: [INBOX], reply_to: from, subject: `[${ref}] ${d.subject || "(no subject)"}`.slice(0, 250), html: fwd, text: htmlToText(fwd) }) });
   if (!r.ok) return new Response(`forward failed ${r.status}`, { status: 502 });
   return new Response(`ok ${ref}`);
 });

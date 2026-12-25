@@ -6,6 +6,7 @@
 // {"mode":"briefing"} sends the weekly Pro briefing instead (Fridays, from .github/workflows/weekly-briefing.yml).
 import { parseBody, sendAlertsBody } from "../_shared/schemas.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import { capitolPoster, htmlToText } from "../_shared/email-poster.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 // Server key: the new secret key (SUPABASE_SECRET_KEYS, named "default") only. The old service_role key is no
@@ -304,12 +305,7 @@ Deno.serve(async (req) => {
     const email = ud?.user?.email;
     if (!email) { skipped++; continue; }
     const upsell = pro ? "" : `<tr><td style="padding:16px;background:#f3f4f6;border-radius:12px;font:14px/1.5 ${font};color:#1f2937"><b>Get these within hours of filing.</b> Pro sends same-day alerts, watches the stocks you pick, and flags every trade tied to a member's own committee. <a href="${APP}/?go=pro" style="color:#2557a8;font-weight:600">Try Pro free for 14 days</a></td></tr>`;
-    const html = `<div style="background:#f3f4f6;padding:24px 12px"><table role="presentation" width="100%" style="max-width:600px;margin:0 auto;background:#fff;border-radius:14px;padding:24px 28px">
-      <tr><td><div style="font:800 20px Arial,sans-serif"><span style="background:#c8323a;color:#fff;padding:2px 6px;border-radius:4px">Capitol</span> Receipts${pro ? ` <span style="font:700 11px Arial;background:#0f1f40;color:#fff;padding:3px 7px;border-radius:999px;vertical-align:middle">PRO</span>` : ""}</div>
-      <h1 style="font:800 24px/1.25 ${font};color:#0f1f40;margin:18px 0 4px">${pro ? "New since your last alert" : "Your weekly update"}</h1>
-      <p style="font:15px/1.5 Arial,sans-serif;color:#4b5563;margin:0 0 6px">${pro ? "New filings on the people, stocks and bills you asked us to watch, from public records." : "What the people you follow did, from public records."}</p></td></tr>
-      ${parts.join("")}${upsell}
-      <tr><td style="padding-top:18px;font:12.5px/1.5 Arial,sans-serif;color:#6b7280">Trades are reported in ranges and can be filed up to 45 days after the trade. A committee link means the company's industry falls under a committee the member sits on; it isn't proof of wrongdoing. <a href="${APP}" style="color:#2557a8">Change your alerts</a> in the app.</td></tr></table></div>`;
+    const html = capitolPoster({ title: pro ? "Your Capitol Receipts alerts" : "Your week in Congress", preheader: pro ? "New filings on the people, stocks, and bills you watch." : "What the people you follow did this week, from public records.", kicker: pro ? "PRO ALERTS" : "WEEKLY BRIEFING", pro, art: "ticker", body: `<p style="font:15px/1.6 Arial,sans-serif;color:#334155;margin:0 0 12px">${pro ? "New filings on the people, stocks, and bills you asked us to watch, from public records." : "What the people you follow did, from public records."}</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${parts.join("")}${upsell}</table>`, foot: `Trades are reported in ranges and can be filed up to 45 days after the trade. A committee link means the company's industry falls under a committee the member sits on; it is not proof of wrongdoing. <a href="${APP}" style="color:#2557A8">Change your alerts</a> in the app.` });
     const count = seenKeys.size;
     const subject = pro && count ? `${count} new trade${count === 1 ? "" : "s"} to know about` : pro && billParts.length ? "Updates on bills you watch" : pro ? "Your Capitol Receipts alerts" : "Your weekly Capitol Receipts update";
     if (dry) { sent++; continue; }
@@ -322,7 +318,7 @@ Deno.serve(async (req) => {
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: FROM, to: [email], subject, html }),
+      body: JSON.stringify({ from: FROM, to: [email], subject, html, text: htmlToText(html) }),
     });
     if (r.ok) { sent++; await db.from("alert_log").upsert({ user_id: u.user_id, last_sent: new Date().toISOString(), state }); }
     else errors.push(`${r.status} ${(await r.text()).slice(0, 200)}`);
