@@ -17,7 +17,7 @@ export function CandFace({ c, size, byId }: { c: Race['c'][number]; size: number
   if (m) return <img className={'face ring-' + m.party} style={st} src={`/face/${m.id}.webp?v=1`} loading="lazy" decoding="async" alt="" />;
   const fb = <span className={'face fb ring-' + pc(c.p)} style={{ ...st, fontSize: Math.round(size * 0.36) + 'px' }}>{initials(c.n)}</span>;
   if (!c.img) return fb;
-  return <span className="cface" style={st}>{fb}<img className={'face ring-' + pc(c.p)} style={st} src={candImg(c.img)} alt="" decoding="async" onError={(e) => e.currentTarget.remove()} /></span>;
+  return <span className="cface" style={st}>{fb}<img className={'face ring-' + pc(c.p)} style={st} src={candImg(c.img)} alt="" decoding="async" onLoad={(e) => { if (e.currentTarget.naturalWidth === 1) e.currentTarget.remove(); }} onError={(e) => e.currentTarget.remove()} /></span>;
 }
 export function RaceRow({ r, byId, sub }: { r: Race; byId: Record<string, Mem>; sub?: string }) {
   const lead = leadPair(r);

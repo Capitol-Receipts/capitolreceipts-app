@@ -2,9 +2,17 @@ import { expect, test } from '@playwright/test';
 
 test('menu opens and filters to senators', async ({ page }) => {
   await page.goto('/next');
-  await page.locator('.hamb').first().click();
-  await page.locator('.drawer').getByText('Senators').click();
-  await expect(page.locator('.scopes [aria-pressed=true]')).toHaveText('Senate');
+  const drawer = page.locator('.drawer');
+  const senators = drawer.getByText('Senators');
+  const selected = page.locator('.scopes [aria-pressed=true]');
+  // The preview app can replace its initial markup while it finishes loading.
+  await expect(async () => {
+    if (await selected.count() && await selected.first().textContent() === 'Senate') return;
+    if (!(await senators.isVisible())) await page.locator('.hamb').first().click({ timeout: 2000 });
+    await expect(senators).toBeVisible({ timeout: 2000 });
+    await senators.click({ timeout: 2000 });
+    await expect(selected).toHaveText('Senate', { timeout: 2000 });
+  }).toPass({ timeout: 15000 });
 });
 
 test('following someone asks you to sign in first', async ({ page }) => {
