@@ -335,3 +335,20 @@ div.mphoto{cursor:default}
 .splitsub{margin-top:8px;font-size:13px;color:var(--soft)}
 .mwon{margin-top:6px;display:inline-block;font-size:12.5px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--pc);color:#fff}
 .mpct{margin-top:6px;font-size:13px;font-weight:600;color:var(--soft)}
+
+/* Keep race banner labels and titles on separate lines. */
+#app header.rhead.lbanner{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;height:auto;min-height:170px;padding:20px 18px;box-sizing:border-box}
+#app header.rhead.lbanner>*{position:static;flex:0 0 auto;margin:0;max-width:100%}
+#app header.rhead.lbanner .rkick{display:block;line-height:1.4}
+#app header.rhead.lbanner h1{line-height:1.1;overflow-wrap:anywhere}
+
+/* Mobile PAC lists: hide desktop column headers and keep amounts beside names. */
+@media (max-width:1023px){
+ #app .lt-head.lt-rows{display:none!important}
+ #app .group.tbl>button.row[data-pac]{display:grid!important;grid-template-columns:28px minmax(0,1fr) auto 16px!important;align-items:center;gap:8px}
+ #app .group.tbl>button.row[data-pac]>.tx{display:none!important}
+ #app .group.tbl>button.row[data-pac]>.rank{grid-column:1}
+ #app .group.tbl>button.row[data-pac]>:nth-child(2){grid-column:2;overflow-wrap:anywhere}
+ #app .group.tbl>button.row[data-pac]>.val{grid-column:3;white-space:nowrap;text-align:right}
+ #app .group.tbl>button.row[data-pac]>svg{grid-column:4}
+}

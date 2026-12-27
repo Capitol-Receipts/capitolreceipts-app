@@ -13,7 +13,7 @@ DIR = os.environ.get('EXPORT_DIR') or os.path.join(os.path.dirname(__file__), '.
 PK = {'bills': 'key', 'app_meta': 'key', 'zip_districts': 'zip'}
 ORDER = ['app_meta', 'members', 'nominations', 'roll_calls', 'photos', 'zip_districts', 'committees', 'lobby_firms',
          'ethics_matters', 'lobby_clients', 'pacs', 'careers', 'appointees', 'people', 'bills', 'races', 'outside_groups', 'companies', 'congress_votes', 'member_extras', 'caucuses', 'judges']
-MAX_BYTES = 3_000_000
+MAX_BYTES = 750_000
 
 def post(table, rows):
     body = ('[' + ','.join(rows) + ']').encode()
@@ -27,8 +27,22 @@ def post(table, rows):
             msg = e.read().decode()[:500]
             if e.code < 500: sys.exit(f'{table}: HTTP {e.code} {msg}')
             print(f'  retry {table} after HTTP {e.code}: {msg}')
+            # Upserts are idempotent. Split a timed-out batch instead of repeating the same heavy write.
+            if len(rows) > 1 and (e.code in (502, 503, 504) or '57014' in msg):
+                mid = len(rows) // 2
+                print(f'  splitting {table}: {len(rows)} rows into {mid} and {len(rows) - mid}')
+                time.sleep(2)
+                post(table, rows[:mid])
+                post(table, rows[mid:])
+                return
         except Exception as e:
             print(f'  retry {table} after {e}')
+            if len(rows) > 1 and isinstance(e, TimeoutError):
+                mid = len(rows) // 2
+                time.sleep(2)
+                post(table, rows[:mid])
+                post(table, rows[mid:])
+                return
         time.sleep(3 * (attempt + 1))
     sys.exit(f'{table}: giving up')
 
@@ -40,7 +54,7 @@ def load(table):
             line = line.strip()
             if not line: continue
             batch.append(line); size += len(line); n += 1
-            if size >= MAX_BYTES or len(batch) >= 2000:
+            if size >= MAX_BYTES or len(batch) >= 250:
                 post(table, batch); batch, size = [], 0
     if batch: post(table, batch)
     print(f'{table}: {n} rows')

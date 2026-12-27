@@ -43,7 +43,7 @@ function candFace(c,size=44){
   const ini=c.n.split(/\s+/).filter(w=>/^[A-Z]/i.test(w)&&!/^(Jr\.?|Sr\.?|II|III|IV)$/.test(w)).map(w=>w[0]).filter((_,i,a)=>i===0||i===a.length-1).join('').toUpperCase();
   const fb=`<span class="face fb ring-${pr}" style="width:${size}px;height:${size}px;font-size:${Math.round(size*.36)}px">${esc(ini)}</span>`;
   if(!c.img)return fb;
-  return `<span class="cface" style="width:${size}px;height:${size}px">${fb}<img class="face ring-${pr}" style="width:${size}px;height:${size}px" src="${esc(candImg(c.img))}" alt="" decoding="async" onerror="this.remove()"></span>`;
+  return `<span class="cface" style="width:${size}px;height:${size}px">${fb}<img class="face ring-${pr}" style="width:${size}px;height:${size}px" src="${esc(candImg(c.img))}" alt="" decoding="async" onload="if(this.naturalWidth===1)this.remove()" onerror="this.remove()"></span>`;
 }
 const lastName=n=>n.split(' ').filter(w=>!/^(Jr\.?|Sr\.?|II|III|IV)$/.test(w)).slice(-1)[0]||n;
 const leadPair=r=>{const m=r.c.filter(c=>c.p==='D'||c.p==='R');return (m.length?m:r.c).slice(0,2)};
@@ -172,7 +172,7 @@ function racePage(id){
   const sub=[r.o==='S'?'U.S. Senate':'U.S. House',pviText(r.pvi)].filter(Boolean).join(' · ');
   return `${pageHead(raceShort(r))}
   <div class="wrap racewrap" style="padding-top:calc(var(--navh) + 14px)">
-   <header class="rhead lbanner bg-capitol"><span class="rkick">${r.res?`${esc(lastName(r.res.w))} won${r.res.flip?' · '+(RESADJ[r.res.p]||'')+' gain':''}`:after?'Nov 3, 2026':`Election Day · Nov 3, 2026 · ${daysToElection()} days`}</span><h1>${esc(raceName(r))}</h1><p>${esc(sub)}</p></header>
+   <header class="rhead lbanner bg-capitol" style="display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;height:auto;min-height:170px;padding:20px 18px;box-sizing:border-box"><span class="rkick" style="display:block;position:static;flex:none;margin:0;line-height:1.4">${r.res?`${esc(lastName(r.res.w))} won${r.res.flip?' · '+(RESADJ[r.res.p]||'')+' gain':''}`:after?'Nov 3, 2026':`Election Day · Nov 3, 2026 · ${daysToElection()} days`}</span><h1 style="display:block;position:static;flex:none;margin:0;line-height:1.1;overflow-wrap:anywhere">${esc(raceName(r))}</h1><p style="display:block;position:static;flex:none;margin:0;line-height:1.4">${esc(sub)}</p></header>
    <section class="matchup n${lead.length}">${lead.map(side).join(lead.length===2?'<span class="mvs">vs</span>':'')}</section>
    ${rest.length?`<div class="alsoran">Also on the ballot: ${rest.map(c=>`<span>${candDot(c)}${esc(c.n)}${c.pl?` <em>${esc(c.pl)}</em>`:''}</span>`).join('')}</div>`:''}
    <div class="rstrip"><div><b>${M(r.rt||0)}</b><span>raised by all candidates</span></div><div><b>${M(r.ot||0)}</b><span>outside spending</span></div><div><b>${r.res?esc(lastName(r.res.w)):after?'Not marked':'Nov 3'}</b><span>${r.res?(r.res.flip?'won, and the seat changed party':'won'+(r.res.m!=null?' by '+r.res.m.toFixed(1).replace(/\.0$/,'')+' points':'')):after?'no winner listed yet; still counting or in a runoff':'polls close; results here after'}</span></div></div>

@@ -72,7 +72,7 @@ function CandFace({ c, size, byId }: { c: Cand; size: number; byId: Record<strin
   if (m) return <img className={'face ring-' + prty} style={st} src={`/face/${m.id}.webp?v=1`} loading="lazy" decoding="async" alt="" />;
   const fb = <span className={'face fb ring-' + prty} style={{ ...st, fontSize: Math.round(size * 0.36) + 'px' }}>{initials(c.n)}</span>;
   if (!c.img) return fb;
-  return <span className="cface" style={st}>{fb}<img className={'face ring-' + prty} style={st} src={candImg(c.img)} alt="" decoding="async" onError={(e) => e.currentTarget.remove()} /></span>;
+  return <span className="cface" style={st}>{fb}<img className={'face ring-' + prty} style={st} src={candImg(c.img)} alt="" decoding="async" onLoad={(e) => { if (e.currentTarget.naturalWidth === 1) e.currentTarget.remove(); }} onError={(e) => e.currentTarget.remove()} /></span>;
 }
 
 function FeatCard({ r, byId }: { r: Race; byId: Record<string, Member> }) {
