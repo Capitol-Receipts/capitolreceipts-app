@@ -76,8 +76,10 @@ test("roadmap still uses roadmap_items", () => {
 
 test("email overrides keep the designed email and match sender keys", () => {
   const src = read("supabase/functions/_shared/email-overrides.ts");
-  assert.match(src, /replace\(\/<p/);
-  assert.doesNotMatch(src, /capitolPoster/);
+  assert.match(src, /<!--cr-note-->/);
+  assert.doesNotMatch(src, /replace\(\/<p/);
+  assert.match(read("supabase/functions/_shared/email-poster.ts"), /<!--cr-note-->/);
+  assert.match(src, /\{amount\}|amount\|date\|plan\|count/);
   const admin = read("supabase/functions/admin/index.ts");
   for (const key of ["receipt", "failed", "upcoming", "trial_ending", "canceling", "ended", "weekly_alert", "pro_alert", "weekly_briefing"]) {
     assert.match(admin, new RegExp(`key: "${key}"`));
@@ -85,6 +87,14 @@ test("email overrides keep the designed email and match sender keys", () => {
   assert.match(read("supabase/functions/stripe-webhook/index.ts"), /applyEmailOverride\(db, e\.kind/);
   assert.match(read("supabase/functions/send-alerts/index.ts"), /loadEmailOverrides/);
   assert.match(admin, /email_override_reset/);
+  assert.match(admin, /isEmailKey/);
+  assert.match(admin, /billing@capitolreceipts.com/);
+  assert.match(admin, /alerts@capitolreceipts.com/);
+  assert.match(admin, /admin-refund-/);
+  assert.match(admin, /stripe_customer/);
+  assert.match(admin, /at_period_end !== false/);
+  assert.match(read("apps/web/admin/preview.ts"), /email-html.json/);
+  assert.match(read("apps/web/admin/email-html.json"), /<!--cr-note-->/);
   for (const action of ["me", "overview", "users", "support", "reports", "corrections", "signups", "emails", "settings", "roadmap", "marketing"]) {
     assert.match(admin, new RegExp(`case "${action}"`));
   }

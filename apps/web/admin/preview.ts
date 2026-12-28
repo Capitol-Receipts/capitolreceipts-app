@@ -1,4 +1,6 @@
 /* Local seed for screenshots and preview. Never used against production. */
+import emailHtml from "./email-html.json";
+
 const now = Date.now();
 const iso = (hoursAgo: number) => new Date(now - hoursAgo * 36e5).toISOString();
 const day = (daysAgo: number) => new Date(now - daysAgo * 864e5).toISOString().slice(0, 10);
@@ -36,7 +38,7 @@ export const PREVIEW = {
       signups_by_day: Array.from({ length: 30 }, (_, i) => [day(29 - i), i > 26 ? 1 : 0]),
       monthly: 1, yearly: 1,
     },
-    revenue: { configured: true, live: false, mrr: 0, arr: 0, active: 0, trialing: 1, canceling: 0, revenue_30d: 0, refunds_30d: 0, charges_30d: 0, failed_30d: 0, by_day: {}, available: 0, pending: 0, recent: [], subscriptions: [] },
+    revenue: { configured: true, live: false, mrr: 932, arr: 11184, active: 2, trialing: 1, canceling: 0, revenue_30d: 4598, refunds_30d: 0, charges_30d: 2, failed_30d: 1, by_day: {}, available: 4598, pending: 0, recent: [{ id: "ch_preview1", at: Math.floor(now / 1000) - 86400, amount: 3999, email: "morgan.store@example.com", desc: "Pro yearly" }, { id: "ch_preview2", at: Math.floor(now / 1000) - 172800, amount: 599, email: "drew.past@example.com", desc: "Pro monthly" }], subscriptions: [] },
     runs: [
       { name: "Daily data update", status: "completed", conclusion: "success", at: iso(16), url: "https://github.com/Capitol-Receipts/capitolreceipts-app/actions" },
       { name: "Warm the data cache", status: "completed", conclusion: "success", at: iso(15), url: "https://github.com/Capitol-Receipts/capitolreceipts-app/actions" },
@@ -67,7 +69,7 @@ export const PREVIEW = {
     resend: true,
   },
   billing: {
-    revenue: { configured: true, live: false, mrr: 0, arr: 0, active: 0, trialing: 1, canceling: 0, revenue_30d: 0, charges_30d: 0, failed_30d: 0, refunds_30d: 0, available: 0, pending: 0, recent: [], subscriptions: [{ id: "sub_preview", status: "trialing", email: "alex.reader@example.com", plan: "monthly", cancel_at_period_end: false }] },
+    revenue: { configured: true, live: false, mrr: 932, arr: 11184, active: 2, trialing: 1, canceling: 0, revenue_30d: 4598, charges_30d: 2, failed_30d: 1, refunds_30d: 0, available: 4598, pending: 0, recent: [{ id: "ch_preview1", at: Math.floor(now / 1000) - 86400, amount: 3999, email: "morgan.store@example.com", desc: "Pro yearly" }, { id: "ch_preview2", at: Math.floor(now / 1000) - 172800, amount: 599, email: "drew.past@example.com", desc: "Pro monthly" }], subscriptions: [{ id: "sub_preview", status: "trialing", email: "alex.reader@example.com", plan: "monthly", cancel_at_period_end: false }] },
     subscriptions: people.filter((p) => p.plan).map((p) => ({ user_id: p.id, email: p.email, status: p.status, plan: p.plan, source: p.source, period_end: p.period_end, stripe_customer: p.stripe_customer, stripe_sub: p.source === "stripe" ? "sub_preview" : null })),
     sources: { stripe: 2, app_store: 1, play_store: 0, comp: 1, other: 0 },
     revenuecat: { webhook: true, entitlement: "capitol_receipts_pro", android_key: false },
@@ -152,18 +154,11 @@ export function previewApi(action: string, body: Record<string, unknown> = {}) {
   if (action === "announcements") return PREVIEW.announcements;
   if (action === "content") return PREVIEW.content;
   if (action === "email_templates") {
-    const html = (title: string, intro: string, extra: string) => `<!doctype html><html><body style="margin:0;background:#fff;font-family:Arial,sans-serif"><div style="max-width:600px;margin:0 auto;background:#fff"><div style="height:6px;background:#C8323A"></div><div style="padding:22px 28px 8px;background:#031C42;color:#fff;font-weight:800">Capitol Receipts</div><div style="padding:22px 28px 28px"><h1 style="margin:0 0 14px;color:#031C42;font-size:28px">${title}</h1><p style="margin:0 0 12px;font:16px/1.55 Arial,sans-serif;color:#1f2937">${intro}</p>${extra}<p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #C9D1E3;font-size:12.5px;color:#475569">Capitol Receipts. Reply to this email if you have a question.</p></div><div style="padding:20px 28px;background:#031C42;color:#CBD5E1;font-size:12px"><a href="https://app.capitolreceipts.com" style="color:#F39C52;text-decoration:none">app.capitolreceipts.com</a> · Terms · Privacy</div></div></body></html>`;
-    return { templates: [
-      { key: "receipt", name: "Receipt", subject: "Your Capitol Receipts receipt", body: "Your payment went through and Pro is active.", html: html("Thanks. You're paid up.", "Your payment went through and Pro is active.", "<p><b>Amount paid</b> $5.99</p><p><a href='https://app.capitolreceipts.com/?go=pro'>Open Capitol Receipts</a></p>") },
-      { key: "failed", name: "Payment failed", subject: "Your Capitol Receipts payment didn't go through", body: "Update your card to keep Pro.", html: html("Your payment didn't go through", "We could not charge your card.", "<p><a href='https://app.capitolreceipts.com/?go=pro'>Update my card</a></p>") },
-      { key: "upcoming", name: "Renewal reminder", subject: "Pro renews soon", body: "Your Pro plan renews automatically.", html: html("Your Pro year renews soon", "Your Pro plan renews automatically.", "<p><a href='https://app.capitolreceipts.com/?go=pro'>Review my plan</a></p>") },
-      { key: "trial_ending", name: "Free week ending", subject: "Your free trial of Pro ends soon", body: "The card on file will be charged unless you cancel.", html: html("Your free trial ends soon", "Your free trial ends soon.", "<p><a href='https://app.capitolreceipts.com/?go=pro'>Review my plan</a></p>") },
-      { key: "canceling", name: "Cancellation scheduled", subject: "Your Pro plan is set to end", body: "You will keep Pro until the period ends.", html: html("Your Pro plan is set to end", "You will keep Pro until the period ends.", "<p><a href='https://app.capitolreceipts.com/?go=pro'>Keep Pro</a></p>") },
-      { key: "ended", name: "Pro ended", subject: "Your Pro plan has ended", body: "Your account is still here, and it is free.", html: html("Your Pro plan has ended", "Your account is still here, and it is free.", "<p><a href='https://app.capitolreceipts.com/?go=pro'>Come back to Pro</a></p>") },
-      { key: "weekly_alert", name: "Weekly update", subject: "Your weekly Capitol Receipts update", body: "What the people you follow did this week, from public records.", html: html("Your week in Congress", "What the people you follow did this week.", "<p><b>Sen. Example</b>: 2 new trades.</p>") },
-      { key: "pro_alert", name: "Pro alert", subject: "Your Capitol Receipts alerts", body: "New filings on the people, stocks, and bills you watch.", html: html("Your Capitol Receipts alerts", "New filings on the people you watch.", "<p><b>Rep. Example</b>: bought ACME.</p>") },
-      { key: "weekly_briefing", name: "Weekly briefing", subject: "Your week in Congress", body: "The trades, votes, laws, and lobbying from the last seven days.", html: html("Your week in Congress", "The last seven days from public records.", "<p><b>Closest votes</b>: 218 to 214.</p>") },
-    ] };
+    const names: Record<string, string> = { receipt: "Receipt", failed: "Payment failed", upcoming: "Renewal reminder", trial_ending: "Free week ending", canceling: "Cancellation scheduled", ended: "Pro ended", weekly_alert: "Weekly update", pro_alert: "Pro alert", weekly_briefing: "Weekly briefing" };
+    return { templates: Object.keys(names).map((key) => {
+      const live = (emailHtml as Record<string, { subject: string; html: string; intro: string; vars: Record<string, string> }>)[key];
+      return { key, name: names[key], subject: "", body: "", default_subject: live.subject, default_body: live.intro, vars: live.vars, html: live.html };
+    }) };
   }
   if (action === "keys") return { keys: PREVIEW.me.keys, github: false, stripe_live: false };
   if (action === "search") {

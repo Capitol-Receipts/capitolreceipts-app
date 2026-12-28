@@ -1,12 +1,13 @@
 // Admin portal API (admin.capitolreceipts.com). Every call needs a signed-in account whose email is in public.admins.
 // Reads go through service-only SQL functions; every change is written to public.admin_log.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import { capitolPoster, htmlToText } from "../_shared/email-poster.ts";
-import { applyOverrideCopy } from "../_shared/email-overrides.ts";
+import { htmlToText } from "../_shared/email-poster.ts";
+import { applyOverrideCopy, isEmailKey, type EmailVars } from "../_shared/email-overrides.ts";
+import { alertHtml, BRIEFING_FOOT, briefingHtml, sampleAlertParts, sampleBriefingParts } from "../_shared/alert-markup.ts";
 import * as BillingMail from "../stripe-webhook/emails.ts";
 import { syncRoadmap } from "./roadmap.ts";
 import { allowed } from "./roles.ts";
-import { revenue, spost, sdel, stripeConfigured } from "./stripe.ts";
+import { revenue, sget, spost, sdel, stripeConfigured } from "./stripe.ts";
 import { workflowRuns, dispatchWorkflow, warmSitemaps, warmCache, keyPresence, githubConfigured } from "./jobs.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -33,21 +34,25 @@ const GUIDES = [
   { slug: "who-owns-a-stock", title: "Who owns a stock" },
 ];
 
-function designedEmail(key: string, override?: { subject?: string | null; body?: string | null } | null) {
+function sampleMail(key: string) {
   const now = Math.floor(Date.now() / 1000);
-  const sample: Record<string, { subject: string; html: string }> = {
-    receipt: BillingMail.receipt({ amount: 599, plan: "monthly", paidAt: now, periodEnd: now + 30 * 86400, email: "reader@example.com" }),
-    failed: BillingMail.failed({ amount: 599, plan: "monthly", email: "reader@example.com" }),
-    upcoming: BillingMail.upcoming({ amount: 3999, plan: "yearly", renewsAt: now + 7 * 86400, email: "reader@example.com" }),
-    trial_ending: BillingMail.trialEnding({ amount: 599, plan: "monthly", endsAt: now + 2 * 86400, email: "reader@example.com" }),
-    canceling: BillingMail.canceling({ plan: "monthly", endsAt: now + 12 * 86400, email: "reader@example.com" }),
-    ended: BillingMail.ended({ email: "reader@example.com" }),
-    weekly_alert: { subject: "Your weekly Capitol Receipts update", html: capitolPoster({ title: "Your week in Congress", preheader: "What the people you follow did this week.", kicker: "WEEKLY UPDATE", art: "ticker", body: `<p style="font:15px/1.6 Arial,sans-serif;color:#334155;margin:0 0 12px">What the people you follow did, from public records.</p><p><b>Sen. Example</b>: 2 new trades this week.</p>`, foot: `Change your alerts in <a href="https://app.capitolreceipts.com" style="color:#2557A8">the app</a>.` }) },
-    pro_alert: { subject: "Your Capitol Receipts alerts", html: capitolPoster({ title: "Your Capitol Receipts alerts", preheader: "New filings on the people, stocks, and bills you watch.", kicker: "PRO ALERTS", pro: true, art: "ticker", body: `<p style="font:15px/1.6 Arial,sans-serif;color:#334155;margin:0 0 12px">New filings on the people, stocks, and bills you asked us to watch, from public records.</p><p><b>Rep. Example</b>: bought ACME, $1,001 to $15,000.</p>`, foot: `Change your alerts in <a href="https://app.capitolreceipts.com" style="color:#2557A8">the app</a>.` }) },
-    weekly_briefing: { subject: "Your week in Congress", html: capitolPoster({ title: "Your week in Congress", preheader: "The trades, votes, laws and lobbying fights from the last seven days.", kicker: "PRO BRIEFING", pro: true, art: "dome", body: `<p style="font:15px/1.6 Arial,sans-serif;color:#334155;margin:0 0 12px">The trades, votes, laws and lobbying fights from the last seven days, from public records.</p><p><b>Closest votes</b>: House, Passed 218 to 214.</p>`, foot: `Turn off the weekly briefing in Alert settings.` }) },
+  const sample: Record<string, { subject: string; html: string; vars: EmailVars; from: string; intro: string }> = {
+    receipt: { ...BillingMail.receipt({ amount: 599, plan: "monthly", paidAt: now, periodEnd: now + 30 * 86400, email: "reader@example.com" }), vars: { amount: "$5.99", date: BillingMail.day(now), plan: "monthly" }, from: "Capitol Receipts <billing@capitolreceipts.com>", intro: "Your payment went through and Pro is active: daily trade alerts, your stock watchlist, the conflict radar and CSV downloads." },
+    failed: { ...BillingMail.failed({ amount: 599, plan: "monthly", email: "reader@example.com" }), vars: { amount: "$5.99", plan: "monthly" }, from: "Capitol Receipts <billing@capitolreceipts.com>", intro: "We couldn't charge $5.99 for your monthly Pro plan. This usually means the card expired or the bank declined it." },
+    upcoming: { ...BillingMail.upcoming({ amount: 3999, plan: "yearly", renewsAt: now + 7 * 86400, email: "reader@example.com" }), vars: { amount: "$39.99", date: BillingMail.day(now + 7 * 86400), plan: "yearly" }, from: "Capitol Receipts <billing@capitolreceipts.com>", intro: `Heads up: your yearly Pro plan renews automatically on ${BillingMail.day(now + 7 * 86400)} for $39.99.` },
+    trial_ending: { ...BillingMail.trialEnding({ amount: 599, plan: "monthly", endsAt: now + 2 * 86400, email: "reader@example.com" }), vars: { amount: "$5.99", date: BillingMail.day(now + 2 * 86400), plan: "monthly" }, from: "Capitol Receipts <billing@capitolreceipts.com>", intro: `Your free trial of Pro ends on ${BillingMail.day(now + 2 * 86400)}. After that, the card you added will be charged $5.99 for your monthly Pro plan.` },
+    canceling: { ...BillingMail.canceling({ plan: "monthly", endsAt: now + 12 * 86400, email: "reader@example.com" }), vars: { date: BillingMail.day(now + 12 * 86400), plan: "monthly" }, from: "Capitol Receipts <billing@capitolreceipts.com>", intro: `You've cancelled your monthly Pro plan. You won't be charged again, and you'll keep every Pro feature until ${BillingMail.day(now + 12 * 86400)}.` },
+    ended: { ...BillingMail.ended({ email: "reader@example.com" }), vars: {}, from: "Capitol Receipts <billing@capitolreceipts.com>", intro: "Pro has ended on your account, so daily alerts, the watchlist, the conflict radar and CSV downloads are switched off." },
+    weekly_alert: { subject: "Your weekly Capitol Receipts update", html: alertHtml(false, sampleAlertParts()), vars: { count: "2" }, from: "Capitol Receipts <alerts@capitolreceipts.com>", intro: "What the people you follow did, from public records." },
+    pro_alert: { subject: "2 new trades to know about", html: alertHtml(true, sampleAlertParts()), vars: { count: "2" }, from: "Capitol Receipts <alerts@capitolreceipts.com>", intro: "New filings on the people, stocks, and bills you asked us to watch, from public records." },
+    weekly_briefing: { subject: "Your week in Congress: 8 new trades, 1 close votes", html: briefingHtml(sampleBriefingParts(), BRIEFING_FOOT), vars: { count: "8" }, from: "Capitol Receipts <alerts@capitolreceipts.com>", intro: "The trades, votes, laws and lobbying fights from the last seven days, from public records." },
   };
-  const base = sample[key] || sample.receipt;
-  return applyOverrideCopy(base, override).html;
+  return sample[key] || sample.receipt;
+}
+
+function designedEmail(key: string, override?: { subject?: string | null; body?: string | null } | null) {
+  const base = sampleMail(key);
+  return applyOverrideCopy(base, override, base.vars);
 }
 
 Deno.serve(async (req) => {
@@ -415,24 +420,28 @@ Deno.serve(async (req) => {
 
       case "email_templates": {
         const defaults = [
-          { key: "receipt", name: "Receipt", subject: "Your Capitol Receipts receipt", body: "Your payment went through and Pro is active." },
-          { key: "failed", name: "Payment failed", subject: "Your Capitol Receipts payment didn't go through", body: "Update your card to keep Pro." },
-          { key: "upcoming", name: "Renewal reminder", subject: "Pro renews soon", body: "Your Pro plan renews automatically." },
-          { key: "trial_ending", name: "Free week ending", subject: "Your free trial of Pro ends soon", body: "The card on file will be charged unless you cancel." },
-          { key: "canceling", name: "Cancellation scheduled", subject: "Your Pro plan is set to end", body: "You will keep Pro until the period ends." },
-          { key: "ended", name: "Pro ended", subject: "Your Pro plan has ended", body: "Your account is still here, and it is free." },
-          { key: "weekly_alert", name: "Weekly update", subject: "Your weekly Capitol Receipts update", body: "What the people you follow did this week, from public records." },
-          { key: "pro_alert", name: "Pro alert", subject: "Your Capitol Receipts alerts", body: "New filings on the people, stocks, and bills you watch." },
-          { key: "weekly_briefing", name: "Weekly briefing", subject: "Your week in Congress", body: "The trades, votes, laws, and lobbying from the last seven days." },
+          { key: "receipt", name: "Receipt" },
+          { key: "failed", name: "Payment failed" },
+          { key: "upcoming", name: "Renewal reminder" },
+          { key: "trial_ending", name: "Free week ending" },
+          { key: "canceling", name: "Cancellation scheduled" },
+          { key: "ended", name: "Pro ended" },
+          { key: "weekly_alert", name: "Weekly update" },
+          { key: "pro_alert", name: "Pro alert" },
+          { key: "weekly_briefing", name: "Weekly briefing" },
         ];
         const { data: rows } = await db.from("email_template_overrides").select("*");
         const by = new Map((rows || []).map((r: any) => [r.key, r]));
-        return json({ templates: defaults.map((d) => ({ ...d, override: by.get(d.key) || null, subject: by.get(d.key)?.subject || d.subject, body: by.get(d.key)?.body || d.body, html: designedEmail(d.key, by.get(d.key)) })) });
+        return json({ templates: defaults.map((d) => {
+          const live = sampleMail(d.key);
+          const ov = by.get(d.key) || null;
+          return { ...d, override: ov, subject: ov?.subject || "", body: ov?.body || "", default_subject: live.subject, default_body: live.intro, vars: live.vars, html: designedEmail(d.key, ov).html };
+        }) });
       }
 
       case "email_override_reset": {
         const key = String(b.key || "");
-        if (!key) return json({ error: "Pick a template." }, 400);
+        if (!isEmailKey(key)) return json({ error: "Pick a template." }, 400);
         await db.from("email_template_overrides").delete().eq("key", key);
         await log("email_override_reset", { key });
         return json({ ok: true });
@@ -440,8 +449,15 @@ Deno.serve(async (req) => {
 
       case "email_override_save": {
         const key = String(b.key || "");
-        if (!key) return json({ error: "Pick a template." }, 400);
-        const row = { key, subject: String(b.subject || "").slice(0, 200) || null, body: String(b.body || "").slice(0, 8000) || null, updated_at: new Date().toISOString(), updated_by: me };
+        if (!isEmailKey(key)) return json({ error: "Pick a template." }, 400);
+        const subject = String(b.subject || "").trim().slice(0, 200);
+        const body = String(b.body || "").trim().slice(0, 8000);
+        if (!subject && !body) {
+          await db.from("email_template_overrides").delete().eq("key", key);
+          await log("email_override_reset", { key });
+          return json({ ok: true });
+        }
+        const row = { key, subject: subject || null, body: body || null, updated_at: new Date().toISOString(), updated_by: me };
         const { error } = await db.from("email_template_overrides").upsert(row);
         if (error) return json({ error: "Template overrides need the latest database migration." }, 400);
         await log("email_override_save", { key });
@@ -451,10 +467,12 @@ Deno.serve(async (req) => {
       case "email_test_send": {
         if (!RESEND) return json({ error: "Email isn't set up (RESEND_API_KEY)." }, 500);
         const key = String(b.key || "receipt");
-        const built = applyOverrideCopy({ subject: String(b.subject || "Capitol Receipts test"), html: designedEmail(key, null) }, { subject: b.subject, body: b.body });
+        if (!isEmailKey(key)) return json({ error: "Pick a template." }, 400);
+        const live = sampleMail(key);
+        const built = applyOverrideCopy(live, { subject: b.subject, body: b.body }, live.vars);
         const r = await fetch("https://api.resend.com/emails", { method: "POST",
           headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ from: "Capitol Receipts <hello@capitolreceipts.com>", to: [me], subject: "[Test] " + built.subject, html: built.html, text: built.text }) });
+          body: JSON.stringify({ from: live.from, to: [me], subject: "[Test] " + built.subject, html: built.html, text: built.text }) });
         if (!r.ok) return json({ error: `Email failed: ${r.status}` }, 502);
         await log("email_test_send", { key, to: me });
         return json({ ok: true });
@@ -551,7 +569,12 @@ Deno.serve(async (req) => {
         if (!stripeConfigured()) return json({ error: "Stripe is not connected." }, 400);
         const charge = String(b.charge_id || "");
         if (!charge.startsWith("ch_") && !charge.startsWith("py_")) return json({ error: "Pick a payment to refund." }, 400);
-        const refund = await spost("refunds", { charge, reason: "requested_by_customer" });
+        const paid = await sget(`charges/${encodeURIComponent(charge)}`);
+        const customer = typeof paid.customer === "string" ? paid.customer : paid.customer?.id || "";
+        if (!customer) return json({ error: "That payment is not tied to a Capitol Receipts customer." }, 400);
+        const { data: owned } = await db.from("subscriptions").select("user_id").eq("stripe_customer", customer).maybeSingle();
+        if (!owned) return json({ error: "That payment is not tied to a Capitol Receipts customer." }, 400);
+        const refund = await spost("refunds", { charge, reason: "requested_by_customer" }, `admin-refund-${charge}`);
         await log("refund", { charge, refund: refund.id, amount: refund.amount }, { reason });
         return json({ ok: true, id: refund.id });
       }
@@ -563,9 +586,12 @@ Deno.serve(async (req) => {
         if (!stripeConfigured()) return json({ error: "Stripe is not connected." }, 400);
         const sid = String(b.subscription_id || "");
         if (!sid.startsWith("sub_")) return json({ error: "Pick a subscription to cancel." }, 400);
-        if (b.at_period_end) await spost(`subscriptions/${encodeURIComponent(sid)}`, { cancel_at_period_end: "true" });
+        const { data: owned } = await db.from("subscriptions").select("user_id").eq("stripe_sub", sid).maybeSingle();
+        if (!owned) return json({ error: "That subscription is not on a known account." }, 400);
+        const atPeriodEnd = b.at_period_end !== false;
+        if (atPeriodEnd) await spost(`subscriptions/${encodeURIComponent(sid)}`, { cancel_at_period_end: "true" });
         else await sdel(`subscriptions/${encodeURIComponent(sid)}`);
-        await log("cancel_subscription", { subscription_id: sid, at_period_end: !!b.at_period_end }, { reason });
+        await log("cancel_subscription", { subscription_id: sid, at_period_end: atPeriodEnd }, { reason });
         return json({ ok: true });
       }
 

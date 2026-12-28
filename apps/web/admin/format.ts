@@ -2,6 +2,7 @@ export const TZ = "America/New_York";
 
 const LABELS: Record<string, string> = {
   app_store: "App Store", play_store: "Google Play", stripe: "Stripe", comp: "Comped", all: "All",
+  owner: "Owner", admin: "Admin", support: "Support", marketing: "Marketing", readonly: "Read only",
   delivered: "Delivered", sent: "Sent", bounced: "Bounced", complained: "Complained", opened: "Opened", clicked: "Clicked",
   past_due: "Past due", trialing: "Free week", active: "Active", canceled: "Canceled",
   success: "Succeeded", failure: "Failed", cancelled: "Canceled", skipped: "Skipped",

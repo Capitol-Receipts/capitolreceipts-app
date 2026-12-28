@@ -82,8 +82,9 @@ function Bars({ pairs, color }: { pairs: [string, number][]; color: string }) {
         const h = (p[1] / mx) * (H - 8);
         return <rect key={p[0] + i} x={padL + i * bw + 2} y={H - h} width={Math.max(2, bw - 4)} height={h} rx="2" fill={color}><title>{short(p[0])}: {p[1]}</title></rect>;
       })}
-      <text x={padL} y={H + 16} fontSize="10" fill="var(--soft)">{short(pairs[0]?.[0] || "")}</text>
-      <text x={W} y={H + 16} fontSize="10" fill="var(--soft)" textAnchor="end">{short(pairs[pairs.length - 1]?.[0] || "")}</text>
+      {[0, Math.floor((pairs.length - 1) / 3), Math.floor(((pairs.length - 1) * 2) / 3), pairs.length - 1].filter((v, i, a) => a.indexOf(v) === i).map((i) => (
+        <text key={i} x={padL + i * bw + bw / 2} y={H + 16} fontSize="10" fill="var(--soft)" textAnchor={i === 0 ? "start" : i === pairs.length - 1 ? "end" : "middle"}>{short(pairs[i]?.[0] || "")}</text>
+      ))}
     </svg>
   );
 }
@@ -352,7 +353,7 @@ function Overview({ data, go }: { data: Any; go: (v: string) => void }) {
       <h2>Data</h2>
       <div className="data-grid">
         <div><span>Records as of</span><b>{asOf(s.data_asof) || "Unknown"}</b></div>
-        <div><span>Last database refresh</span><b>{s.data_updated?.at ? dt(s.data_updated.at) : "Unknown"}</b>{s.data_updated?.at ? <small className="muted">{ago(s.data_updated.at)}</small> : null}</div>
+        <div><span>Last database refresh</span><b>{s.data_updated?.at ? dt(s.data_updated.at) : "Unknown"}</b>{s.data_updated?.at ? <small className="muted"> · {ago(s.data_updated.at)}</small> : null}</div>
         <div><span>Billing emails</span><b>{s.billing_emails_on ? "On" : "Off"}</b></div>
       </div>
       <h2>Recent changes</h2>
@@ -718,27 +719,45 @@ function Support({ rows, note, reload, canWrite, go }: { rows: Any[]; note: (t: 
   </>;
 }
 
+function fillCopy(text: string, vars: Record<string, string> = {}) {
+  return text.replace(/\{(amount|date|plan|count)\}/g, (_, name: string) => vars[name] ?? `{${name}}`);
+}
+
+function previewHtml(base: string, note: string, vars: Record<string, string>) {
+  const filled = fillCopy(note.trim(), vars);
+  if (!filled || /\{(amount|date|plan|count)\}/.test(filled) || !base.includes("<!--cr-note-->")) return base;
+  const safe = filled.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] || c));
+  return base.replace("<!--cr-note-->", `<!--cr-note--><p style="margin:0 0 12px;font:16px/1.55 Arial,sans-serif;color:#1f2937">${safe}</p>`);
+}
+
 function EmailTemplates({ templates, can, note, reload }: { templates: Any[]; can: boolean; note: (t: string) => void; reload: () => void; preview: boolean }) {
   const list = templates.length ? templates : [];
   const [key, setKey] = useState(list[0]?.key || "receipt");
   const t = list.find((x) => x.key === key) || list[0];
   const [subject, setSubject] = useState(String(t?.subject || ""));
   const [body, setBody] = useState(String(t?.body || ""));
+  const [frameH, setFrameH] = useState(640);
+  const frameRef = useRef<HTMLIFrameElement>(null);
   useEffect(() => { setSubject(String(t?.subject || "")); setBody(String(t?.body || "")); }, [t?.key, t?.subject, t?.body]);
   if (!t) return <div className="card empty">No templates yet.</div>;
-  const safe = body.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] || c));
-  const html = String(t.html || "").replace(/<p[\s>][\s\S]*?<\/p>/i, body ? `<p style="margin:0 0 12px;font:16px/1.55 Arial,sans-serif;color:#1f2937">${safe}</p>` : "$&");
-  return <div className="card form">
-    <label>Template<select value={key} onChange={(e) => setKey(e.target.value)}>{list.map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}</select></label>
-    <label>Subject<input value={subject} onChange={(e) => setSubject(e.target.value)} /></label>
-    <label>Intro paragraph<textarea value={body} onChange={(e) => setBody(e.target.value)} /></label>
-    <p className="muted">The intro replaces the first paragraph. Receipt lines, alerts, buttons, and footer links stay as designed.</p>
-    <iframe className="mail-preview" title={t.name + " preview"} sandbox="" srcDoc={html || `<p>${subject}</p>`} />
-    {can ? <div className="bar">
-      <button className="btn" type="button" onClick={async () => { await api("email_override_save", { key: t.key, subject, body }); note("Template saved."); reload(); }}>Save copy</button>
-      <button className="btn secondary" type="button" onClick={async () => { await api("email_override_reset", { key: t.key }); note("Reset to the default copy."); reload(); }}>Reset to default</button>
-      <button className="btn secondary" type="button" onClick={async () => { await api("email_test_send", { key: t.key, subject, body }); note("Test sent to you."); }}>Send test to me</button>
-    </div> : null}
+  const html = previewHtml(String(t.html || ""), body, t.vars || {});
+  return <div className="mail-split">
+    <div className="card form">
+      <label>Template<select value={key} onChange={(e) => setKey(e.target.value)}>{list.map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}</select></label>
+      <label>Subject<input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder={t.default_subject || ""} /></label>
+      <label>Note<textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder={t.default_body || ""} /></label>
+      <p className="muted">Leave a field empty to keep the live copy. A note is added above the designed email. Use {"{amount}"}, {"{date}"}, {"{plan}"}, or {"{count}"} where they apply.</p>
+      {can ? <div className="bar">
+        <button className="btn" type="button" onClick={async () => { await api("email_override_save", { key: t.key, subject, body }); note("Template saved."); reload(); }}>Save copy</button>
+        <button className="btn secondary" type="button" onClick={async () => { await api("email_override_reset", { key: t.key }); note("Reset to the default copy."); reload(); }}>Reset to default</button>
+        <button className="btn secondary" type="button" onClick={async () => { await api("email_test_send", { key: t.key, subject, body }); note("Test sent to you."); }}>Send test to me</button>
+      </div> : null}
+    </div>
+    <iframe ref={frameRef} className="mail-preview" title={t.name + " preview"} sandbox="allow-same-origin" srcDoc={html} style={{ height: frameH }} onLoad={() => {
+      const doc = frameRef.current?.contentDocument;
+      const h = Math.max(doc?.body?.scrollHeight || 0, doc?.documentElement?.scrollHeight || 0);
+      if (h) setFrameH(h + 8);
+    }} />
   </div>;
 }
 
@@ -747,6 +766,8 @@ function Comms({ data, role, note, reload }: { data: Any; role: string; note: (t
   const can = role === "owner" || role === "admin" || role === "marketing";
   return <>
     <div className="wait">Mass email to readers is held until the owner approves a send. You can still preview templates and read the send log.</div>
+    <h2>Email templates</h2>
+    <EmailTemplates templates={data.templates?.templates || []} can={can} note={note} reload={reload} preview={false} />
     <h2>Billing emails</h2>
     <div className="tbl"><table><thead><tr><th>Sent</th><th>Type</th></tr></thead><tbody>
       {(e.billing || []).map((b: Any, i: number) => <tr key={i}><td>{dt(b.sent_at)}</td><td>{label(b.kind)}</td></tr>)}
@@ -764,8 +785,6 @@ function Comms({ data, role, note, reload }: { data: Any; role: string; note: (t
     <div className="tbl"><table><thead><tr><th>Page</th><th></th></tr></thead><tbody>
       {(data.content?.guides || []).map((g: Any) => <tr key={g.slug}><td>{g.title}</td><td><a href={g.url} target="_blank" rel="noopener">Open</a></td></tr>)}
     </tbody></table></div>
-    <h2>Email templates</h2>
-    <EmailTemplates templates={data.templates?.templates || []} can={can} note={note} reload={reload} preview={false} />
     <h2>Hub announcements</h2>
     {(data.announcements || []).map((a: Any) => <div className="card" key={a.id} style={{ marginBottom: 8 }}><b>{a.title}</b><p>{a.body}</p></div>)}
     {can ? <form className="card form" onSubmit={async (ev) => { ev.preventDefault(); const fd = new FormData(ev.currentTarget); await api("announcement_save", { title: fd.get("title"), body: fd.get("body") }); note("Announcement saved."); reload(); }}>

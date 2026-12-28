@@ -165,7 +165,8 @@ tr.click:hover { background: var(--sel); }
 .data-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .data-grid > div { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
 .data-grid span { display: block; font-size: 12px; color: var(--soft); font-weight: 700; }
-.mail-preview { width: 100%; min-height: 520px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.mail-split { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 14px; align-items: start; }
+.mail-preview { width: 100%; max-width: 640px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 
 @media (max-width: 1023px) {
   .app, .app.collapsed { display: block; background: var(--bg); }
@@ -180,7 +181,7 @@ tr.click:hover { background: var(--sel); }
   main.stage { padding: 16px; }
   .tiles, .data-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .needs { white-space: nowrap; }
-  .inbox { grid-template-columns: 1fr; }
+  .inbox, .mail-split { grid-template-columns: 1fr; }
 }
 @media (max-width: 390px) {
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }

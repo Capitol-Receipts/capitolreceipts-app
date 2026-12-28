@@ -9,10 +9,12 @@ export async function sget(path: string) {
   return r.json();
 }
 
-export async function spost(path: string, params: Record<string, string>) {
+export async function spost(path: string, params: Record<string, string>, idempotencyKey?: string) {
+  const headers: Record<string, string> = { Authorization: `Bearer ${STRIPE()}`, "Content-Type": "application/x-www-form-urlencoded" };
+  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
   const r = await fetch(`https://api.stripe.com/v1/${path}`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${STRIPE()}`, "Content-Type": "application/x-www-form-urlencoded" },
+    headers,
     body: new URLSearchParams(params),
   });
   const j = await r.json();
