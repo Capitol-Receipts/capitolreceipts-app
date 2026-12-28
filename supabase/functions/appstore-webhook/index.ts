@@ -32,7 +32,7 @@ Deno.serve(async (req) => {
   if (webActive) return Response.json({ ignored: "web subscription active" });
   // RevenueCat can retry or deliver out of order: never let an older event overwrite a newer one
   const at = Number(e.event_timestamp_ms) || Date.now();
-  if (STORES.includes(cur?.source) && cur.store_event_at && new Date(cur.store_event_at).getTime() > at) return Response.json({ ignored: "older event" });
+  if (cur && STORES.includes(cur.source) && cur.store_event_at && new Date(cur.store_event_at).getTime() > at) return Response.json({ ignored: "older event" });
 
   const exp = e.expiration_at_ms ? new Date(e.expiration_at_ms).toISOString() : null;
   const trial = e.period_type === "TRIAL";

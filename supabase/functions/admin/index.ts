@@ -1,7 +1,7 @@
 // Admin portal API (admin.capitolreceipts.com). Every call needs a signed-in account whose email is in public.admins.
 // Reads go through service-only SQL functions; every change is written to public.admin_log.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import { htmlToText } from "../_shared/email-poster.ts";
+import { capitolPoster, htmlToText } from "../_shared/email-poster.ts";
 import { applyOverrideCopy, isEmailKey, type EmailVars } from "../_shared/email-overrides.ts";
 import { alertHtml, BRIEFING_FOOT, briefingHtml, sampleAlertParts, sampleBriefingParts } from "../_shared/alert-markup.ts";
 import * as BillingMail from "../stripe-webhook/emails.ts";
@@ -73,7 +73,7 @@ Deno.serve(async (req) => {
   if (!allowed(role, String(b.action || ""))) return json({ error: "Your role can't do that." }, 403);
 
   const source = b.source === "hub" ? "hub" : "portal";
-  const log = (action: string, detail: unknown, extra: { before?: unknown; after?: unknown; reason?: string } = {}) =>
+  const log = (action: string, detail: unknown, extra: { before?: unknown; after?: unknown; reason?: string | null } = {}) =>
     db.from("admin_log").insert({
       admin: me, admin_id: user.id, action, detail, source,
       before: extra.before ?? null, after: extra.after ?? detail ?? null, reason: extra.reason ?? null,

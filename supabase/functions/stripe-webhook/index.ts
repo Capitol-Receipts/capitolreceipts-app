@@ -50,13 +50,13 @@ const planOfLine = (line: any): M.Plan => {
 };
 const subIdOfInvoice = (inv: any) => inv?.parent?.subscription_details?.subscription || inv?.subscription || null;
 
-type DB = ReturnType<typeof createClient>;
+type DB = ReturnType<typeof createClient<any>>;
 
 async function userFor(db: DB, customer: string | null, sub: any): Promise<string | null> {
   if (sub?.metadata?.user_id) return sub.metadata.user_id;
   if (!customer) return null;
   const { data } = await db.from("subscriptions").select("user_id").eq("stripe_customer", customer).maybeSingle();
-  return data?.user_id || null;
+  return (data?.user_id as string | undefined) || null;
 }
 
 // keep public.subscriptions in step with Stripe
@@ -78,7 +78,7 @@ async function sync(db: DB, ev: any) {
   // an ended web subscription must not overwrite a running App Store or complimentary one
   if (status === "canceled") {
     const { data: cur } = await db.from("subscriptions").select("source,status,stripe_sub").eq("user_id", userId).maybeSingle();
-    if (cur && ["app_store", "play_store", "comp"].includes(cur.source) && cur.status !== "canceled") return;
+    if (cur && ["app_store", "play_store", "comp"].includes(String(cur.source)) && cur.status !== "canceled") return;
     // a different (newer) Stripe subscription is on file and running: an old one ending changes nothing
     if (cur && cur.stripe_sub && cur.stripe_sub !== sub.id && cur.status !== "canceled") return;
   }

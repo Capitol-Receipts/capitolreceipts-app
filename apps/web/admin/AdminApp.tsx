@@ -107,6 +107,7 @@ export default function AdminApp() {
   const [preview, setPreview] = useState(false);
   const [ready, setReady] = useState(false);
   const [loginMsg, setLoginMsg] = useState("");
+  const [bootErr, setBootErr] = useState("");
   const [me, setMe] = useState<Any | null>(null);
   const [view, setView] = useState("overview");
   const [collapsed, setCollapsed] = useState(false);
@@ -135,12 +136,21 @@ export default function AdminApp() {
     if (!session) { setReady(true); setMe(null); return; }
     try {
       const w = await api("me");
+      setBootErr("");
       setMe(w);
     } catch (e) {
-      const msg = plainError((e as Error).message);
-      await sb.auth.signOut();
-      setMe(null);
-      setLoginMsg(msg);
+      const raw = (e as Error).message;
+      const msg = plainError(raw);
+      const rejected = raw === "sign_in" || raw === "not_admin" || msg === "Please sign in again." || msg === "That account is not an admin.";
+      if (rejected) {
+        await sb.auth.signOut({ scope: "local" });
+        setMe(null);
+        setBootErr("");
+        setLoginMsg(msg);
+      } else {
+        setMe(null);
+        setBootErr(msg || "Could not open the admin portal. Try again.");
+      }
     }
     setReady(true);
   }, [preview]);
@@ -195,6 +205,7 @@ export default function AdminApp() {
   }, [q]);
 
   if (!ready) return <div className="login"><div className="card">Loading the admin portal.</div></div>;
+  if (bootErr) return <div className="login"><div className="card"><b>Could not open the admin portal.</b><p className="muted">{bootErr}</p><button className="btn" onClick={() => { setReady(false); setBootErr(""); boot(); }}>Try again</button></div></div>;
   if (!me) return <Login msg={loginMsg} onDone={boot} />;
 
   const groups = [...new Set(NAV.map((n) => n.group))];

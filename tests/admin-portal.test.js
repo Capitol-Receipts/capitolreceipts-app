@@ -100,6 +100,24 @@ test("email overrides keep the designed email and match sender keys", () => {
   }
 });
 
+test("admin function imports the email poster and CI type-checks edge functions", () => {
+  const src = read("supabase/functions/admin/index.ts");
+  assert.match(src, /import \{ capitolPoster, htmlToText \}/);
+  assert.match(src, /capitolPoster\(/);
+  assert.match(read(".github/workflows/ci.yml"), /deno check/);
+  const sql = read("supabase/migrations/20261228210000_admin_users_overload.sql");
+  assert.match(sql, /drop function if exists public\.admin_users\(text, integer, integer, text\)/);
+  assert.match(sql, /admin_is_test_email/);
+  assert.doesNotMatch(read("supabase/migrations/20261228190000_admin_portal_rebuild.sql"), /drop function if exists public\.admin_users/);
+});
+
+test("sign-in failure shows an error and only signs out on a rejection", () => {
+  const src = read("apps/web/admin/AdminApp.tsx");
+  assert.match(src, /scope: "local"/);
+  assert.match(src, /Could not open the admin portal/);
+  assert.match(src, /Include test accounts/);
+});
+
 test("new admin notes table is server only", () => {
   const sql = read("supabase/migrations/20261228190000_admin_portal_rebuild.sql");
   assert.match(sql, /admin_user_notes/);

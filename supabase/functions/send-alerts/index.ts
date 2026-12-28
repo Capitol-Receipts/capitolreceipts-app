@@ -155,7 +155,7 @@ async function briefing(db: any, dry: boolean) {
   ]);
   const pro = new Set((subs || []).filter((s: any) => (s.status === "trialing" && s.trial_ends && new Date(s.trial_ends).getTime() > now) ||
     ((s.status === "active" || s.status === "past_due") && (!s.period_end || new Date(s.period_end).getTime() > now))).map((s: any) => s.user_id));
-  const logBy = new Map((logs || []).map((l: any) => [l.user_id, l]));
+  const logBy = new Map<string, any>((logs || []).map((l: any) => [l.user_id, l]));
   const targets = uids.filter((id: string) => pro.has(id) && (logBy.get(id)?.state || {}).briefing !== wk);
   if (!targets.length) return { users: uids.length, sent: 0, note: "nobody due" };
 
