@@ -4,7 +4,8 @@
 // Needs STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET and RESEND_API_KEY (GA_API_SECRET optional, for Google Analytics).
 // Events: checkout.session.completed, customer.subscription.created/updated/deleted, invoice.paid,
 // invoice.payment_failed, invoice.upcoming, customer.subscription.trial_will_end.
-import { htmlToText, createClient } from "npm:@supabase/supabase-js@2.45.4";
+import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import { htmlToText } from "../_shared/email-poster.ts";
 import * as M from "./emails.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;

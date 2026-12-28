@@ -35,8 +35,42 @@ function notifyDown() { // the monitor checks the database itself before emailin
   r.on('error', () => {}); r.on('timeout', () => r.destroy()); r.end('{}');
 }
 
+// The past-members and appointees lists are 3 to 4 MB of JSON each. Like the bills list, they are stored in parts
+// (people:001, ..., appointees:001, ...) and joined back into the same bytes, so no single read comes near the
+// database's 3-second limit when it is busy.
+const LIST_PARTS = { 'rpc/get_light?kind=people': 'people', 'rpc/get_light?kind=appointees': 'appointees' };
+const listCopies = {}; // kind -> { stamp, r }
+async function partsList(kind, whole) {
+  for (let i = 0; i < 2; i++) {
+    const meta = await ask(`light_cache?select=kind,updated_at&kind=like.${kind}:*&order=kind`);
+    if (!meta || meta.status >= 400) return meta;
+    const stamp = text(meta).toString('utf8'), kinds = JSON.parse(stamp).map((x) => x.kind);
+    if (!kinds.length) return ask(whole); // parts not built yet: the single stored copy
+    const copy = listCopies[kind];
+    if (copy && copy.stamp === stamp) return copy.r;
+    const got = [];
+    for (let at = 0; at < kinds.length; at += AT_ONCE) {
+      const batch = await Promise.all(kinds.slice(at, at + AT_ONCE).map((k) => ask('rpc/get_light?kind=' + k)));
+      const bad = batch.findIndex((r) => !r || r.status >= 400);
+      if (bad >= 0) return batch[bad];
+      got.push(...batch);
+    }
+    const again = await ask(`light_cache?select=kind,updated_at&kind=like.${kind}:*&order=kind`);
+    if (!again || again.status >= 400) return again;
+    if (text(again).toString('utf8') !== stamp) continue;
+    const out = [Buffer.from('[')];
+    got.forEach((r, n) => { const b = text(r); if (n) out.push(Buffer.from(', ')); out.push(b.subarray(1, b.length - 1)); });
+    out.push(Buffer.from(']'));
+    const headers = { ...got[0].headers }; delete headers['content-encoding'];
+    listCopies[kind] = { stamp, r: { status: 200, headers, body: Buffer.concat(out) } };
+    return listCopies[kind].r;
+  }
+  return ask(whole);
+}
+
 async function withRetry(q, range, count) {
   if (q === BILLS && !range && !count) return billsList();
+  if (LIST_PARTS[q] && !range && !count) return partsList(LIST_PARTS[q], q);
   return ask(q, range, count);
 }
 
