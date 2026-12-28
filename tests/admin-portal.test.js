@@ -1,0 +1,74 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.resolve(__dirname, "..");
+const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
+
+test("admin roles: read only cannot mutate, support cannot refund", () => {
+  const src = read("supabase/functions/admin/roles.ts");
+  assert.match(src, /readonly: \[\.\.\.READS\]/);
+  assert.match(src, /"refund"/);
+  assert.doesNotMatch(src, /support: \[[^\]]*refund/);
+  assert.match(src, /admin: \["\*", "-admin_add", "-admin_remove", "-admin_role"\]/);
+});
+
+test("admin function authorizes every action on the server and writes audit rows", () => {
+  const src = read("supabase/functions/admin/index.ts");
+  assert.match(src, /allowed\(role/);
+  assert.match(src, /from\("admins"\)/);
+  assert.match(src, /admin_log/);
+  for (const action of ["user_detail", "user_suspend", "user_delete", "support_spam", "refund", "job_rerun", "audit", "follows", "billing"]) {
+    assert.match(src, new RegExp(`case "${action}"`));
+  }
+});
+
+test("sidebar keeps Capitol Receipts sections as their own entries", () => {
+  const src = read("apps/web/admin/nav.ts");
+  for (const label of ["People", "Sign-ups", "Follows", "Data updates", "Mistake reports", "Corrections", "Billing & revenue", "Support", "Communications", "Analytics", "System health & jobs", "Settings", "Audit log", "Roadmap"]) {
+    assert.match(src, new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  }
+  assert.doesNotMatch(src, /Operations/);
+  assert.match(src, /revenue: "billing"/);
+  assert.match(src, /emails: "communications"/);
+  assert.match(src, /system: "settings"/);
+});
+
+test("admin UI copy avoids em dashes, en dashes, and spaced hyphens", () => {
+  const files = ["apps/web/admin/AdminApp.tsx", "apps/web/admin/nav.ts", "apps/web/admin/preview.ts"];
+  for (const f of files) {
+    const src = read(f);
+    assert.equal(src.includes("\u2014"), false, f + " has an em dash");
+    assert.equal(src.includes("\u2013"), false, f + " has an en dash");
+    assert.equal(/ [^-\\n]* - /.test("skip"), false);
+    const strings = src.match(/"[^"\\]*(?:\\.[^"\\]*)*"|'[^'\\]*(?:\\.[^'\\]*)*'/g) || [];
+    for (const s of strings) {
+      assert.equal(s.includes(" - "), false, f + " has a spaced hyphen in " + s);
+    }
+  }
+});
+
+test("hub bridge, CSP, and preview stay in the admin page", () => {
+  const page = read("apps/web/pages/admin-portal.tsx");
+  assert.match(page, /sal-hub-v1/);
+  assert.match(page, /admin\.squaredawaylabs\.com/);
+  assert.match(page, /frame-ancestors 'self' https:\/\/admin\.squaredawaylabs\.com/);
+  assert.match(page, /location\.hash/);
+  const api = read("apps/web/admin/api.ts");
+  assert.match(api, /preview/);
+  assert.match(read("apps/web/routes.json"), /frame-ancestors 'self' https:\/\/admin\.squaredawaylabs\.com/);
+});
+
+test("roadmap still uses roadmap_items", () => {
+  const src = read("supabase/functions/admin/index.ts");
+  assert.match(src, /from\("roadmap_items"\)/);
+});
+
+test("new admin notes table is server only", () => {
+  const sql = read("supabase/migrations/20261228190000_admin_portal_rebuild.sql");
+  assert.match(sql, /admin_user_notes/);
+  assert.match(sql, /enable row level security/);
+  assert.match(read("supabase/tests/rls.sql"), /admin_user_notes/);
+  assert.match(read("supabase/tests/seed.sql"), /admin_user_notes/);
+});

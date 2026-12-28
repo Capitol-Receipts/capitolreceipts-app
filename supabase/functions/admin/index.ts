@@ -1,16 +1,20 @@
 // Admin portal API (admin.capitolreceipts.com). Every call needs a signed-in account whose email is in public.admins.
-// Reads go through service-only SQL functions (admin_overview, admin_users); every change is written to public.admin_log.
+// Reads go through service-only SQL functions; every change is written to public.admin_log.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { capitolPoster, htmlToText } from "../_shared/email-poster.ts";
 import { syncRoadmap } from "./roadmap.ts";
+import { allowed } from "./roles.ts";
+import { revenue, spost, sdel, stripeConfigured } from "./stripe.ts";
+import { workflowRuns, dispatchWorkflow, warmSitemaps, warmCache, keyPresence, githubConfigured } from "./jobs.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
-// Server key: the new secret key (SUPABASE_SECRET_KEYS, named "default") only. The old service_role key is no
-// longer used as a fallback.
 const SERVICE = (() => { try { const k = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default; if (k) return String(k); } catch { /* handled below */ } throw new Error("SUPABASE_SECRET_KEYS default secret key is missing"); })();
 const STRIPE = Deno.env.get("STRIPE_SECRET_KEY") || "";
 const RESEND = Deno.env.get("RESEND_API_KEY") || "";
-const ORIGINS = ["https://admin.capitolreceipts.com", "https://app.capitolreceipts.com", "http://localhost:8790"];
+const ORIGINS = [
+  "https://admin.capitolreceipts.com", "https://app.capitolreceipts.com",
+  "http://localhost:8790", "http://localhost:3000", "http://localhost:3002", "http://127.0.0.1:3000", "http://127.0.0.1:3002",
+];
 const cors = (o: string | null) => ({
   "Access-Control-Allow-Origin": o && ORIGINS.includes(o) ? o : ORIGINS[0],
   "Access-Control-Allow-Headers": "authorization, apikey, content-type",
@@ -18,63 +22,14 @@ const cors = (o: string | null) => ({
   "Vary": "Origin",
 });
 
-const sget = async (path: string) => {
-  const r = await fetch(`https://api.stripe.com/v1/${path}`, { headers: { Authorization: `Bearer ${STRIPE}` } });
-  if (!r.ok) throw new Error(`Stripe ${r.status}`);
-  return r.json();
-};
-async function stripeAll(path: string, max = 500) {
-  const out: any[] = [];
-  let after = "";
-  while (out.length < max) {
-    const j = await sget(`${path}${path.includes("?") ? "&" : "?"}limit=100${after ? `&starting_after=${after}` : ""}`);
-    out.push(...j.data);
-    if (!j.has_more || !j.data.length) break;
-    after = j.data[j.data.length - 1].id;
-  }
-  return out;
-}
-
-async function revenue() {
-  if (!STRIPE) return { configured: false };
-  const since = Math.floor(Date.now() / 1000) - 30 * 86400;
-  const [subs, charges, bal] = await Promise.all([
-    stripeAll("subscriptions?status=all&expand[]=data.items.data.price", 1000),
-    stripeAll(`charges?created[gte]=${since}`, 1000),
-    sget("balance"),
-  ]);
-  let mrr = 0, active = 0, trialing = 0, canceling = 0;
-  for (const s of subs) {
-    if (s.status === "trialing") trialing++;
-    if (s.status !== "active" && s.status !== "past_due") continue;
-    active++;
-    if (s.cancel_at_period_end || s.cancel_at) canceling++;
-    for (const it of s.items?.data || []) {
-      const p = it.price || {}, amt = (p.unit_amount || 0) * (it.quantity || 1);
-      mrr += p.recurring?.interval === "year" ? amt / 12 : p.recurring?.interval === "month" ? amt : 0;
-    }
-  }
-  const paid = charges.filter((c) => c.paid && c.status === "succeeded");
-  const gross = paid.reduce((a, c) => a + c.amount, 0), refunded = paid.reduce((a, c) => a + (c.amount_refunded || 0), 0);
-  const byDay: Record<string, number> = {};
-  for (const c of paid) { const d = new Date(c.created * 1000).toISOString().slice(0, 10); byDay[d] = (byDay[d] || 0) + c.amount - (c.amount_refunded || 0); }
-  const sum = (arr: any[]) => arr.filter((b) => b.currency === "usd").reduce((a, b) => a + b.amount, 0);
-  return {
-    configured: true, mrr: Math.round(mrr), arr: Math.round(mrr * 12), active, trialing, canceling,
-    revenue_30d: gross - refunded, refunds_30d: refunded, charges_30d: paid.length, failed_30d: charges.filter((c) => c.status === "failed").length,
-    by_day: byDay, available: sum(bal.available || []), pending: sum(bal.pending || []),
-    recent: paid.slice(0, 15).map((c) => ({ at: c.created, amount: c.amount - (c.amount_refunded || 0), email: c.billing_details?.email || c.receipt_email || "", desc: c.description || "", refunded: !!c.amount_refunded })),
-  };
-}
-
-async function workflowRuns() {
-  try {
-    const r = await fetch("https://api.github.com/repos/Capitol-Receipts/app/actions/runs?per_page=12", { headers: { "User-Agent": "capitolreceipts-admin" } });
-    if (!r.ok) return [];
-    const j = await r.json();
-    return (j.workflow_runs || []).map((w: any) => ({ name: w.name, status: w.status, conclusion: w.conclusion, at: w.created_at, url: w.html_url }));
-  } catch { return []; }
-}
+const GUIDES = [
+  { slug: "capitol-trades", title: "How to track Capitol trades" },
+  { slug: "congress-stock-trades", title: "How to look up a member of Congress's stock trades" },
+  { slug: "stock-act", title: "What the STOCK Act requires" },
+  { slug: "pac-contribution-limits", title: "PAC contribution limits" },
+  { slug: "how-to-read-congressional-roll-call-votes", title: "How to read congressional roll call votes" },
+  { slug: "who-owns-a-stock", title: "Who owns a stock" },
+];
 
 Deno.serve(async (req) => {
   const h = cors(req.headers.get("origin"));
@@ -90,30 +45,63 @@ Deno.serve(async (req) => {
   if (!adm) return json({ error: "not_admin" }, 403);
 
   const b = await req.json().catch(() => ({}));
-  // Roles (admins.role). Owner: everything. Admin: everything but the team. Support: people, support,
-  // reports and corrections. Marketing: marketing and sign-ups. Read only: looks, changes nothing.
   const role: string = adm.role || "owner";
-  const READS = ["me", "overview", "users", "reports", "support", "corrections", "signups", "emails", "settings", "roadmap", "marketing"];
-  const CAN: Record<string, string[]> = {
-    owner: ["*"],
-    admin: ["*", "-admin_add", "-admin_remove", "-admin_role"],
-    support: [...READS, "user_reset", "report_update", "support_reply", "support_update", "correction_add"],
-    marketing: [...READS, "import_spend", "campaign_save"],
-    readonly: READS,
-  };
-  const allowed = (a: string) => { const c = CAN[role] || []; return !c.includes("-" + a) && (c.includes("*") || c.includes(a)); };
-  if (!allowed(String(b.action || ""))) return json({ error: "Your role can't do that." }, 403);
+  if (!allowed(role, String(b.action || ""))) return json({ error: "Your role can't do that." }, 403);
+
+  const source = b.source === "hub" ? "hub" : "portal";
   const log = (action: string, detail: unknown, extra: { before?: unknown; after?: unknown; reason?: string } = {}) =>
-    db.from("admin_log").insert({ admin: me, admin_id: user.id, action, detail, before: extra.before ?? null, after: extra.after ?? detail ?? null, reason: extra.reason ?? null });
+    db.from("admin_log").insert({
+      admin: me, admin_id: user.id, action, detail, source,
+      before: extra.before ?? null, after: extra.after ?? detail ?? null, reason: extra.reason ?? null,
+    });
   const one = async (q: any) => { const { data, error } = await q; if (error) throw new Error(error.message); return data; };
+  const rpcOr = async (name: string, args: Record<string, unknown>, fallback: () => Promise<unknown>) => {
+    const { data, error } = await db.rpc(name, args);
+    if (error) return fallback();
+    return data;
+  };
 
   try {
     switch (b.action) {
       case "me":
-        return json({ email: me, role });
+        return json({ email: me, role, keys: keyPresence() });
+
+      case "keys":
+        return json({ keys: keyPresence(), stripe_live: keyPresence().STRIPE_LIVE, github: githubConfigured() });
+
+      case "badges": {
+        const [{ count: support_open }, { count: reports_open }, status] = await Promise.all([
+          db.from("support_requests").select("id", { count: "exact", head: true }).eq("status", "open"),
+          db.from("reports").select("id", { count: "exact", head: true }).eq("status", "open"),
+          db.from("service_status").select("ok"),
+        ]);
+        const recent_errors = (status.data || []).filter((x: any) => !x.ok).length;
+        return json({ support_open: support_open || 0, reports_open: reports_open || 0, recent_errors, needs_you: (support_open || 0) + (reports_open || 0) + recent_errors });
+      }
+
+      case "search":
+        return json(await rpcOr("admin_search", { p_q: String(b.q || "") }, async () => {
+          const q = String(b.q || "").trim();
+          if (q.length < 2) return { users: [], support: [], signups: [], reports: [] };
+          const [users, support, signups, reports] = await Promise.all([
+            db.rpc("admin_users", { p_q: q, p_lim: 8, p_off: 0, p_only: "all" }),
+            db.from("support_requests").select("id,email,topic,status").ilike("email", `%${q}%`).limit(8),
+            db.from("signups").select("id,email,kind").ilike("email", `%${q}%`).limit(8),
+            db.from("reports").select("id,page,status").ilike("page", `%${q}%`).limit(8),
+          ]);
+          return { users: users.data?.rows || [], support: support.data || [], signups: signups.data || [], reports: reports.data || [] };
+        }));
 
       case "marketing":
         return json(await one(db.rpc("admin_marketing", { p_days: Math.max(1, Math.min(730, Number(b.days) || 30)) })));
+
+      case "analytics":
+        return json(await rpcOr("admin_analytics", { p_days: Math.max(1, Math.min(365, Number(b.days) || 30)) }, async () => {
+          const days = Math.max(1, Math.min(365, Number(b.days) || 30));
+          const from = new Date(Date.now() - (days - 1) * 864e5).toISOString().slice(0, 10);
+          const { data } = await db.from("app_daily_metrics").select("date,new_signups,active_users,paying_customers,trials_started,spend_cents,tickets_open,mrr_cents").gte("date", from).order("date");
+          return { from, daily: data || [] };
+        }));
 
       case "import_spend": {
         const rows = Array.isArray(b.rows) ? b.rows.slice(0, 5000) : [];
@@ -153,29 +141,64 @@ Deno.serve(async (req) => {
           revenue().catch((e) => ({ configured: true, error: String(e.message || e) })),
           workflowRuns(),
         ]);
-        const [{ count: support_open }, status] = await Promise.all([
+        const [{ count: support_open }, { count: reports_open }, status, logRows] = await Promise.all([
           db.from("support_requests").select("id", { count: "exact", head: true }).eq("status", "open"),
+          db.from("reports").select("id", { count: "exact", head: true }).eq("status", "open"),
           db.from("service_status").select("*").order("service"),
+          db.from("admin_log").select("id,at,admin,action").order("at", { ascending: false }).limit(8),
         ]);
-        return json({ stats: { ...(stats || {}), support_open: support_open || 0 }, revenue: rev, runs, status: status.data || [] });
+        return json({
+          stats: { ...(stats || {}), support_open: support_open || 0, reports_open: reports_open || stats?.reports_open || 0 },
+          revenue: rev, runs, status: status.data || [], recent: logRows.data || [],
+        });
       }
 
-      case "users":
-        return json(await one(db.rpc("admin_users", { p_q: String(b.q || ""), p_lim: Number(b.limit) || 50, p_off: Number(b.offset) || 0, p_only: ["all", "pro", "trial", "free"].includes(b.only) ? b.only : "all" })));
+      case "users": {
+        const only = ["all", "pro", "trial", "free", "past_due", "comp", "unconfirmed"].includes(b.only) ? b.only : "all";
+        const args5 = { p_q: String(b.q || ""), p_lim: Number(b.limit) || 50, p_off: Number(b.offset) || 0, p_only: only, p_include_test: !!b.include_test };
+        const { data, error } = await db.rpc("admin_users", args5);
+        if (!error) return json(data);
+        return json(await one(db.rpc("admin_users", { p_q: args5.p_q, p_lim: args5.p_lim, p_off: args5.p_off, p_only: ["all", "pro", "trial", "free"].includes(only) ? only : "all" })));
+      }
+
+      case "user_detail": {
+        const id = String(b.user_id || "");
+        if (!id) return json({ error: "Pick an account." }, 400);
+        const detail = await rpcOr("admin_user_detail", { p_id: id }, async () => {
+          const { data: auth } = await db.auth.admin.getUserById(id);
+          if (!auth?.user) return null;
+          const [{ data: sub }, { data: prefs }, { data: tickets }] = await Promise.all([
+            db.from("subscriptions").select("*").eq("user_id", id).maybeSingle(),
+            db.from("user_prefs").select("*").eq("user_id", id).maybeSingle(),
+            db.from("support_requests").select("id,created_at,topic,status,message").eq("user_id", id).order("created_at", { ascending: false }).limit(20),
+          ]);
+          return {
+            id, email: auth.user.email, created_at: auth.user.created_at, last_sign_in_at: auth.user.last_sign_in_at,
+            confirmed: !!auth.user.email_confirmed_at, banned_until: (auth.user as any).banned_until || null,
+            suspended: !!(auth.user as any).banned_until, subscription: sub, prefs, notes: [], support: tickets || [],
+          };
+        });
+        if (!detail) return json({ error: "Account not found." }, 404);
+        return json(detail);
+      }
 
       case "user_comp": {
         const months = Math.max(1, Math.min(24, Number(b.months) || 1));
+        const reason = String(b.reason || "").trim();
+        if (reason.length < 3) return json({ error: "Give a reason for this comp." }, 400);
         const { data: sub } = await db.from("subscriptions").select("status,plan,stripe_sub").eq("user_id", b.user_id).maybeSingle();
         if (sub?.stripe_sub && ["active", "trialing", "past_due"].includes(sub.status)) return json({ error: "This person already pays through Stripe." }, 400);
         const end = new Date(Date.now() + months * 30.4 * 864e5).toISOString();
         await one(db.from("subscriptions").upsert({ user_id: b.user_id, status: "active", plan: "comp", source: "comp", period_end: end, updated_at: new Date().toISOString() }));
-        await log("comp_pro", { user_id: b.user_id, months, until: end }, { before: sub ?? null, after: { status: "active", plan: "comp", period_end: end } });
+        await log("comp_pro", { user_id: b.user_id, months, until: end }, { before: sub ?? null, after: { status: "active", plan: "comp", period_end: end }, reason });
         return json({ ok: true, until: end });
       }
 
       case "user_uncomp": {
+        const reason = String(b.reason || "").trim();
+        if (reason.length < 3) return json({ error: "Give a reason for removing this comp." }, 400);
         await one(db.from("subscriptions").update({ status: "canceled", period_end: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("user_id", b.user_id).eq("plan", "comp"));
-        await log("remove_comp", { user_id: b.user_id });
+        await log("remove_comp", { user_id: b.user_id }, { reason });
         return json({ ok: true });
       }
 
@@ -186,6 +209,73 @@ Deno.serve(async (req) => {
         if (error) throw error;
         await log("send_reset", { user_id: b.user_id });
         return json({ ok: true });
+      }
+
+      case "user_suspend": {
+        const reason = String(b.reason || "").trim();
+        if (reason.length < 3) return json({ error: "Give a reason for suspending this account." }, 400);
+        const { error } = await db.auth.admin.updateUserById(b.user_id, { ban_duration: "876000h" });
+        if (error) throw error;
+        await log("user_suspend", { user_id: b.user_id }, { reason });
+        return json({ ok: true });
+      }
+
+      case "user_unsuspend": {
+        const { error } = await db.auth.admin.updateUserById(b.user_id, { ban_duration: "none" });
+        if (error) throw error;
+        await log("user_unsuspend", { user_id: b.user_id }, { reason: String(b.reason || "") || null });
+        return json({ ok: true });
+      }
+
+      case "user_delete": {
+        const reason = String(b.reason || "").trim();
+        const confirm = String(b.confirm || "").trim().toLowerCase();
+        const { data: auth } = await db.auth.admin.getUserById(b.user_id);
+        const email = (auth?.user?.email || "").toLowerCase();
+        if (!email) return json({ error: "Account not found." }, 404);
+        if (confirm !== email) return json({ error: "Type the account email to confirm deletion." }, 400);
+        if (reason.length < 3) return json({ error: "Give a reason for deleting this account." }, 400);
+        const { data: sub } = await db.from("subscriptions").select("source,stripe_sub,stripe_customer,status").eq("user_id", b.user_id).maybeSingle();
+        if (STRIPE && (sub?.stripe_customer || sub?.stripe_sub)) {
+          const ids = new Set<string>();
+          if (sub.stripe_customer) {
+            const l = await fetch(`https://api.stripe.com/v1/subscriptions?customer=${encodeURIComponent(sub.stripe_customer)}&status=all&limit=100`, { headers: { Authorization: `Bearer ${STRIPE}` } });
+            if (!l.ok && l.status !== 404) return json({ error: "Could not reach Stripe to cancel billing first." }, 502);
+            if (l.ok) for (const s of (await l.json()).data || []) if (!["canceled", "incomplete_expired"].includes(s.status)) ids.add(s.id);
+          } else if (sub.stripe_sub) ids.add(sub.stripe_sub);
+          for (const sid of ids) await sdel(`subscriptions/${encodeURIComponent(sid)}`);
+        }
+        for (const t of ["push_devices", "apple_tokens", "user_prefs", "alert_log", "billing_email_log", "subscriptions", "admin_user_notes"]) {
+          await db.from(t).delete().eq("user_id", b.user_id);
+        }
+        const { error } = await db.auth.admin.deleteUser(b.user_id);
+        if (error) return json({ error: "Could not delete the account." }, 500);
+        await log("user_delete", { user_id: b.user_id, email }, { reason });
+        return json({ ok: true });
+      }
+
+      case "user_note": {
+        const body = String(b.body || "").trim().slice(0, 2000);
+        if (!body) return json({ error: "Write a note first." }, 400);
+        const { error } = await db.from("admin_user_notes").insert({ user_id: b.user_id, admin: me, body });
+        if (error) return json({ error: "Notes need the latest database migration." }, 400);
+        await log("user_note", { user_id: b.user_id });
+        return json({ ok: true });
+      }
+
+      case "follows":
+        return json(await rpcOr("admin_follows", {
+          p_q: String(b.q || ""), p_lim: Number(b.limit) || 50, p_off: Number(b.offset) || 0,
+          p_only: ["all", "following", "weekly", "watch"].includes(b.only) ? b.only : "all",
+        }, async () => {
+          const { data } = await db.from("user_prefs").select("user_id,home,zip,following,stocks,bills,alerts,updated_at").limit(50);
+          return { total: (data || []).length, rows: data || [], following_users: 0, weekly_email_on: 0 };
+        }));
+
+      case "follow_detail": {
+        const { data: prefs } = await db.from("user_prefs").select("*").eq("user_id", b.user_id).maybeSingle();
+        const { data: auth } = await db.auth.admin.getUserById(b.user_id);
+        return json({ id: b.user_id, email: auth?.user?.email || "", prefs: prefs || null });
       }
 
       case "reports":
@@ -199,7 +289,7 @@ Deno.serve(async (req) => {
       }
 
       case "support": {
-        const st = ["open", "answered", "closed", "all"].includes(b.status) ? b.status : "open";
+        const st = ["open", "answered", "closed", "spam", "all"].includes(b.status) ? b.status : "open";
         let q = db.from("support_requests").select("id,created_at,email,name,topic,message,page,platform,user_id,plan,status,replies,note,updated_at").order("created_at", { ascending: false }).limit(200);
         if (st !== "all") q = q.eq("status", st);
         return json(await one(q));
@@ -218,7 +308,7 @@ Deno.serve(async (req) => {
         const r = await fetch("https://api.resend.com/emails", { method: "POST",
           headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json", "Idempotency-Key": `support-${t.id}-reply-${n}` },
           body: JSON.stringify({ from: "Capitol Receipts Support <support@capitolreceipts.com>", to: [t.email], reply_to: Deno.env.get("SUPPORT_INBOX") || "admin@squaredawaylabs.com", subject: `Re: your message to Capitol Receipts (CR-${t.id})`, html, text: htmlToText(html) }) });
-        if (!r.ok) return json({ error: `Email failed: ${r.status} ${(await r.text()).slice(0, 160)}` }, 502);
+        if (!r.ok) return json({ error: `Email failed: ${r.status}` }, 502);
         const replies = [...(t.replies || []), { at: new Date().toISOString(), by: me, text }];
         await one(db.from("support_requests").update({ replies, status: b.close ? "closed" : "answered", updated_at: new Date().toISOString() }).eq("id", t.id));
         await log("support_reply", { id: t.id });
@@ -229,6 +319,13 @@ Deno.serve(async (req) => {
         const status = ["open", "answered", "closed"].includes(b.status) ? b.status : "open";
         await one(db.from("support_requests").update({ status, note: b.note ?? undefined, updated_at: new Date().toISOString() }).eq("id", b.id));
         await log("support_" + status, { id: b.id });
+        return json({ ok: true });
+      }
+
+      case "support_spam": {
+        const { error } = await db.from("support_requests").update({ status: "spam", updated_at: new Date().toISOString() }).eq("id", b.id);
+        if (error) return json({ error: "Spam needs the latest database migration." }, 400);
+        await log("support_spam", { id: b.id });
         return json({ ok: true });
       }
 
@@ -272,13 +369,143 @@ Deno.serve(async (req) => {
         return json({ billing, alerts, recent, resend: !!RESEND });
       }
 
+      case "billing": {
+        const rev = await revenue().catch((e) => ({ configured: stripeConfigured(), error: String((e as Error).message || e) }));
+        const { data: local } = await db.from("subscriptions").select("user_id,status,plan,source,period_end,trial_ends,stripe_customer,stripe_sub,store_ref,updated_at").order("updated_at", { ascending: false }).limit(100);
+        const sources = { stripe: 0, app_store: 0, play_store: 0, comp: 0, other: 0 };
+        for (const s of local || []) {
+          const k = (s.source || "other") as keyof typeof sources;
+          if (k in sources) sources[k]++; else sources.other++;
+        }
+        return json({
+          revenue: rev, subscriptions: local || [], sources,
+          revenuecat: {
+            webhook: !!Deno.env.get("REVENUECAT_WEBHOOK_AUTH"),
+            entitlement: "capitol_receipts_pro",
+            android_key: false,
+          },
+          plans: [
+            { name: "Pro monthly", price: "$5.99", lookup: "pro_monthly_599" },
+            { name: "Pro yearly", price: "$39.99", lookup: "pro_yearly_3999" },
+          ],
+        });
+      }
+
+      case "refund": {
+        if (!b.confirm) return json({ error: "Confirm the refund first." }, 400);
+        const reason = String(b.reason || "").trim();
+        if (reason.length < 3) return json({ error: "Give a reason for this refund." }, 400);
+        if (!stripeConfigured()) return json({ error: "Stripe is not connected." }, 400);
+        const charge = String(b.charge_id || "");
+        if (!charge.startsWith("ch_") && !charge.startsWith("py_")) return json({ error: "Pick a payment to refund." }, 400);
+        const refund = await spost("refunds", { charge, reason: "requested_by_customer" });
+        await log("refund", { charge, refund: refund.id, amount: refund.amount }, { reason });
+        return json({ ok: true, id: refund.id });
+      }
+
+      case "cancel_subscription": {
+        if (!b.confirm) return json({ error: "Confirm the cancellation first." }, 400);
+        const reason = String(b.reason || "").trim();
+        if (reason.length < 3) return json({ error: "Give a reason for this cancellation." }, 400);
+        if (!stripeConfigured()) return json({ error: "Stripe is not connected." }, 400);
+        const sid = String(b.subscription_id || "");
+        if (!sid.startsWith("sub_")) return json({ error: "Pick a subscription to cancel." }, 400);
+        if (b.at_period_end) await spost(`subscriptions/${encodeURIComponent(sid)}`, { cancel_at_period_end: "true" });
+        else await sdel(`subscriptions/${encodeURIComponent(sid)}`);
+        await log("cancel_subscription", { subscription_id: sid, at_period_end: !!b.at_period_end }, { reason });
+        return json({ ok: true });
+      }
+
+      case "jobs": {
+        const [runs, meta] = await Promise.all([
+          workflowRuns(),
+          rpcOr("admin_job_meta", {}, async () => {
+            const [{ data: cache }, { data: status }] = await Promise.all([
+              db.from("light_cache").select("kind,updated_at").order("kind"),
+              db.from("service_status").select("*").order("service"),
+            ]);
+            return { cache: cache || [], status: status || [] };
+          }),
+        ]);
+        return json({
+          runs, meta, github: githubConfigured(),
+          schedule: [
+            { name: "Daily data update", where: "GitHub Actions", when: "Several times each weekday" },
+            { name: "Daily metrics", where: "Database", when: "01:30 UTC" },
+            { name: "List cache", where: "Database", when: "Every 5 minutes after a data load" },
+            { name: "Uptime check", where: "Database", when: "Every 5 minutes" },
+            { name: "Uptime backup", where: "Vercel Cron", when: ":07 and :37 each hour" },
+            { name: "Sitemap warm", where: "Vercel Cron", when: "06:07 and 18:07 UTC" },
+            { name: "Weekly briefing", where: "Vercel Cron", when: "Fridays 20:30 UTC" },
+            { name: "Cache warm", where: "GitHub Actions", when: "After deploys and data loads" },
+          ],
+        });
+      }
+
+      case "job_rerun": {
+        const job = String(b.job || "");
+        if (!b.confirm) return json({ error: "Confirm the rerun first." }, 400);
+        let result: unknown = null;
+        if (job === "daily-update") result = await dispatchWorkflow("daily-update.yml", { weekly: !!b.weekly });
+        else if (job === "cache-warm") result = await warmCache();
+        else if (job === "sitemap-warm") result = await warmSitemaps();
+        else if (job === "uptime") {
+          const r = await fetch(`${URL_}/functions/v1/uptime`, { method: "POST", headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, "Content-Type": "application/json" }, body: "{}" });
+          result = { status: r.status, ok: r.ok };
+        } else if (job === "metrics") result = { rows: await rpcOr("admin_run_metrics", {}, async () => 0) };
+        else return json({ error: "Unknown job." }, 400);
+        await log("job_rerun", { job, result });
+        return json({ ok: true, result });
+      }
+
+      case "audit":
+        return json(await rpcOr("admin_audit", {
+          p_q: String(b.q || ""), p_action: String(b.filter || ""), p_lim: Number(b.limit) || 50, p_off: Number(b.offset) || 0,
+        }, async () => {
+          const { data } = await db.from("admin_log").select("*").order("at", { ascending: false }).limit(60);
+          return { total: (data || []).length, rows: data || [], actions: [] };
+        }));
+
+      case "content": {
+        const corrections = await one(db.from("corrections").select("id,fixed_on,page,what").order("fixed_on", { ascending: false }).limit(20));
+        return json({
+          guides: GUIDES.map((g) => ({ ...g, url: `https://www.capitolreceipts.com/guides/${g.slug}` })),
+          pages: [
+            { name: "How we measure", url: "https://app.capitolreceipts.com/?go=how" },
+            { name: "Where the data comes from", url: "https://app.capitolreceipts.com/?go=sources" },
+            { name: "Corrections", url: "https://app.capitolreceipts.com/?go=corrections" },
+            { name: "Support", url: "https://www.capitolreceipts.com/support" },
+          ],
+          corrections,
+        });
+      }
+
+      case "announcements":
+        return json(await one(db.from("sal_hub_announcements").select("*").order("created_at", { ascending: false }).limit(50)));
+
+      case "announcement_save": {
+        const title = String(b.title || "").trim().slice(0, 200);
+        const body = String(b.body || "").trim().slice(0, 4000);
+        if (!title) return json({ error: "Give the announcement a title." }, 400);
+        const row = { title, body, level: ["info", "warn", "good"].includes(b.level) ? b.level : "info", active: b.active !== false, updated_at: new Date().toISOString() };
+        if (b.id) await one(db.from("sal_hub_announcements").update(row).eq("id", b.id));
+        else await one(db.from("sal_hub_announcements").insert(row));
+        await log("announcement_save", { id: b.id || null, title });
+        return json({ ok: true });
+      }
+
+      case "announcement_delete":
+        await one(db.from("sal_hub_announcements").delete().eq("id", b.id));
+        await log("announcement_delete", { id: b.id });
+        return json({ ok: true });
+
       case "settings": {
         const [admins, flags, logRows] = await Promise.all([
           one(db.from("admins").select("*").order("added_at")),
           one(db.from("app_meta").select("key,value,updated_at").in("key", ["billing_emails", "updated", "asOf"])),
           one(db.from("admin_log").select("*").order("at", { ascending: false }).limit(60)),
         ]);
-        return json({ admins, flags, log: logRows, me });
+        return json({ admins, flags, log: logRows, me, keys: keyPresence() });
       }
 
       case "set_billing_emails": {
@@ -289,7 +516,6 @@ Deno.serve(async (req) => {
       }
 
       case "roadmap": {
-        // tick off what can be checked automatically, then return the whole list
         const sync = await syncRoadmap(db).catch(() => ({ checked: 0, changed: 0 }));
         const items = await one(db.from("roadmap_items").select("*").order("sort").order("created_at"));
         return json({ items, sync });
@@ -338,6 +564,10 @@ Deno.serve(async (req) => {
         await log("admin_remove", { email });
         return json({ ok: true });
       }
+
+      case "export_log":
+        await log("export", { kind: String(b.kind || "csv") });
+        return json({ ok: true });
 
       default:
         return json({ error: "unknown_action" }, 400);

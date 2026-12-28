@@ -21,7 +21,8 @@ insert into rls_expect values
   -- server only: no API access at all (read and written by edge functions with the server key)
   ('admin_log','server'),('admins','server'),('alert_log','server'),('apple_tokens','server'),
   ('billing_email_log','server'),('portfolio_goals','server'),('roadmap_items','server'),('sal_hub_announcements','server'),('support_requests','server'),
-  ('app_daily_metrics','server'),('campaigns','server'),('marketing_spend_daily','server'),('signup_attribution','server');
+  ('app_daily_metrics','server'),('campaigns','server'),('marketing_spend_daily','server'),('signup_attribution','server'),
+  ('admin_user_notes','server');
 
 do $$
 declare r record; n int; bad text := '';
@@ -74,7 +75,7 @@ declare t text; n bigint;
 begin
   foreach t in array array['subscriptions','user_prefs','push_devices','reports','signups','admin_log','admins','alert_log',
                            'apple_tokens','billing_email_log','portfolio_goals','roadmap_items','support_requests',
-                           'app_daily_metrics','campaigns','marketing_spend_daily','signup_attribution'] loop
+                           'app_daily_metrics','campaigns','marketing_spend_daily','signup_attribution','admin_user_notes'] loop
     begin
       execute format('select count(*) from public.%I', t) into n;
       if n > 0 then raise exception 'signed-out visitors can read % row(s) of %', n, t; end if;

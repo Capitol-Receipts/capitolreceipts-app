@@ -59,6 +59,7 @@ insert into public.trade_feed (key, member_id) values ('t', 'T000001');
 insert into public.vote_index (key, congress, chamber, roll) values ('119-H-1', 119, 'H', 1);
 insert into public.service_status (service, label, ok) values ('test', 'Test', true);
 insert into public.sal_hub_announcements (title, body) values ('test', 'seed');
+insert into public.admin_user_notes (user_id, admin, body) values ('00000000-0000-4000-8000-000000000001', 'admin@example.com', 'Test note');
 -- vote_rows and vote_members are queued by the congress_votes trigger and drained by pg_cron
 select private.drain_vote_rows_dirty();
 

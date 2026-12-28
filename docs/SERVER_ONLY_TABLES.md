@@ -5,6 +5,7 @@ These twelve tables have row-level security on and **no policies**, so the publi
 | Table | Used by (server key only) | Browser code |
 |---|---|---|
 | admin_log | admin | none |
+| admin_user_notes | admin | none |
 | admins | admin (MFA-checked admin list) | none |
 | app_daily_metrics | database functions only: filled by the daily metrics job, read by the admin marketing report | none |
 | alert_log | send-alerts, account (delete), admin | none |
