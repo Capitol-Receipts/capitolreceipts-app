@@ -81,10 +81,11 @@ function Bars({ pairs, color }: { pairs: [string, number][]; color: string }) {
         <div className="chart-y">{ticks.map((t) => <span key={t}>{t}</span>)}</div>
         <div className={"chart-plot" + (mid ? " mid" : "")}>
           {pairs.map((p, i) => {
-            const h = Math.max(p[1] ? 10 : 0, Math.round((p[1] / mx) * 82));
+            const dense = pairs.length > 8;
+            const h = p[1] ? Math.max(dense ? 4 : 10, Math.round((p[1] / mx) * (dense ? 100 : 82))) : 0;
             return (
               <div className="chart-col" key={p[0] + i} title={short(p[0]) + ": " + p[1]}>
-                {p[1] ? <b>{p[1]}</b> : null}
+                {!dense && p[1] ? <b>{p[1]}</b> : null}
                 <i className={(red ? "red" : "") + (p[1] ? "" : " zero")} style={{ height: p[1] ? h + "%" : "2px" }} />
               </div>
             );
@@ -225,8 +226,10 @@ export default function AdminApp() {
           </div>
           <div className="rail-foot">
             {collapsed && !drawerNav ? null : <div className="rail-who"><b>{me.email}</b><span>{label(me.role, "Owner")}</span></div>}
-            <button className="signout" onClick={signOut}>Sign out</button>
-            <button className="collapse" onClick={() => setCollapsed((c) => !c)} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}>{collapsed ? "Expand" : "Collapse"}</button>
+            <div className="rail-actions">
+              <button className="signout" onClick={signOut}>Sign out</button>
+              <button className="collapse" onClick={() => setCollapsed((c) => !c)} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}>{collapsed ? "Expand" : "Collapse"}</button>
+            </div>
           </div>
         </div>
       </nav>
@@ -475,10 +478,6 @@ function PersonDrawer({ person, role, note, preview, onClose, onChanged }: { per
               <span>Plan</span><b>{label(sub.plan, "Free")}</b>
               <span>Source</span><b>{label(sub.source, "None")}</b>
             </div>
-            {can ? <div className="stack" style={{ marginTop: 14 }}>
-              {sub.plan === "comp" && person.pro ? <button className="btn secondary" onClick={() => ask("Remove complimentary Pro", "This ends free Pro for " + person.email + ".", (reason) => run("user_uncomp", { user_id: person.id, reason }, "Comped Pro removed."))}>Remove comp</button>
-                : <button className="btn" onClick={() => ask("Comp Pro for 1 month", "Grant complimentary Pro to " + person.email + ".", (reason) => run("user_comp", { user_id: person.id, months: 1, reason }, "Pro granted for 1 month."))}>Comp Pro for 1 month</button>}
-            </div> : null}
           </>}
           {tab === "follows" && <div>
             <p>Following: {(person.prefs?.following || []).join(", ") || "Nobody yet."}</p>
@@ -494,24 +493,25 @@ function PersonDrawer({ person, role, note, preview, onClose, onChanged }: { per
               <span>Period end</span><b>{dt(sub.period_end) || "None"}</b>
               {sub.stripe_customer ? <><span>Stripe</span><b><a href={"https://dashboard.stripe.com/customers/" + sub.stripe_customer} target="_blank" rel="noopener">Open customer</a></b></> : null}
             </div>
-            {can ? <div className="stack" style={{ marginTop: 14 }}>
-              {sub.plan === "comp" && person.pro ? <button className="btn secondary" onClick={() => ask("Remove complimentary Pro", "This ends free Pro for " + person.email + ".", (reason) => run("user_uncomp", { user_id: person.id, reason }, "Comped Pro removed."))}>Remove comp</button>
-                : <button className="btn" onClick={() => ask("Comp Pro for 1 month", "Grant complimentary Pro to " + person.email + ".", (reason) => run("user_comp", { user_id: person.id, months: 1, reason }, "Pro granted for 1 month."))}>Comp Pro for 1 month</button>}
-            </div> : null}
           </>}
           {tab === "support" && ((person.support || []).length ? (person.support || []).map((s: Any) => <div key={s.id} className="note-item"><b>CR-{s.id}</b> {text(s.status)}<p>{text(s.message)}</p></div>) : <div className="empty">No support threads for this account.</div>)}
           {tab === "notes" && <>
             {(person.notes || []).map((n: Any) => <div key={n.id} className="note-item"><div className="muted">{n.admin} · {dt(n.created_at)}</div>{n.body}</div>)}
             {can ? <form className="form" onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); run("user_note", { user_id: person.id, body: fd.get("body") }, "Note saved."); }}><label>Note<textarea name="body" required placeholder="Add a note" /></label><button className="btn sm" type="submit">Save note</button></form> : null}
           </>}
-          {can ? <div className="stack" style={{ marginTop: 16 }}>
-            <button className="btn secondary" onClick={() => run("user_reset", { user_id: person.id }, "Password reset email sent.")}>Send reset</button>
-            {person.suspended ? <button className="btn secondary" onClick={() => ask("Restore account", "Let " + person.email + " sign in again.", (reason) => run("user_unsuspend", { user_id: person.id, reason }, "Account restored."))}>Unsuspend</button>
-              : <button className="btn secondary" onClick={() => ask("Suspend account", person.email + " will not be able to sign in.", (reason) => run("user_suspend", { user_id: person.id, reason }, "Account suspended."))}>Suspend</button>}
+          {can ? <>
+            <div className="drawer-actions">
+              {tab === "summary" || tab === "billing" ? (sub.plan === "comp" && person.pro
+                ? <button className="btn secondary" onClick={() => ask("Remove complimentary Pro", "This ends free Pro for " + person.email + ".", (reason) => run("user_uncomp", { user_id: person.id, reason }, "Comped Pro removed."))}>Remove comp</button>
+                : <button className="btn" onClick={() => ask("Comp Pro for 1 month", "Grant complimentary Pro to " + person.email + ".", (reason) => run("user_comp", { user_id: person.id, months: 1, reason }, "Pro granted for 1 month."))}>Comp Pro for 1 month</button>) : null}
+              <button className="btn secondary" onClick={() => run("user_reset", { user_id: person.id }, "Password reset email sent.")}>Send reset</button>
+              {person.suspended ? <button className="btn secondary" onClick={() => ask("Restore account", "Let " + person.email + " sign in again.", (reason) => run("user_unsuspend", { user_id: person.id, reason }, "Account restored."))}>Unsuspend</button>
+                : <button className="btn secondary" onClick={() => ask("Suspend account", person.email + " will not be able to sign in.", (reason) => run("user_suspend", { user_id: person.id, reason }, "Account suspended."))}>Suspend</button>}
+            </div>
             <div className="danger">
               <button className="btn danger" onClick={() => ask("Delete account", "Type the account email and a reason. This cannot be undone.", (reason, typed) => run("user_delete", { user_id: person.id, confirm: typed, reason }, "Account deleted."), person.email)}>Delete account</button>
             </div>
-          </div> : null}
+          </> : null}
           {dlg ? <Confirm dlg={dlg} onClose={() => setDlg(null)} /> : null}
         </div>
       </aside>
@@ -563,7 +563,7 @@ function Billing({ data, role, note, reload, preview }: { data: Any; role: strin
   if (r.error) return <div className="card errbox"><b>Stripe did not answer.</b><p className="muted">{text(r.error)}</p></div>;
   return <>
     {!r.live ? <div className="wait">Stripe is in test mode. Live charges are not running.</div> : null}
-    <div className="tiles">
+    <div className="tiles tiles-3">
       <Tile k="Monthly revenue" v={usd(r.mrr)} s={`${usd(r.arr)} a year`} cls="hl" />
       <Tile k="Paying subscriptions" v={num(r.active)} />
       <Tile k="In free trial" v={num(r.trialing)} />
@@ -723,8 +723,13 @@ function Support({ rows, note, reload, canWrite, go }: { rows: Any[]; note: (t: 
         {!list.length ? <div className="empty">Nothing here. New messages from Help and support land here.</div> : null}
       </div>
       {current ? <div className="inbox-detail">
-        <b>CR-{current.id} · {TOPICS[current.topic] || current.topic}</b> {statusPill(current.status)}
-        <div className="muted">{text(current.name)} {current.user_id ? <button className="btn secondary sm" onClick={() => { go("people"); location.hash = "people?id=" + current.user_id; }}>{current.email}</button> : <a href={"mailto:" + current.email}>{current.email}</a>}</div>
+        <div className="ticket-head">
+          <div className="ticket-title"><b>CR-{current.id} · {TOPICS[current.topic] || current.topic}</b> {statusPill(current.status)}</div>
+          <div className="ticket-meta">
+            {text(current.name) ? <span>{text(current.name)}</span> : null}
+            {current.user_id ? <button className="btn secondary sm" onClick={() => { go("people"); location.hash = "people?id=" + current.user_id; }}>{current.email}</button> : <a href={"mailto:" + current.email}>{current.email}</a>}
+          </div>
+        </div>
         <p style={{ whiteSpace: "pre-wrap" }}>{text(current.message)}</p>
         {(current.replies || []).map((x: Any, i: number) => <div key={i} className="reply"><div className="muted">Reply by {x.by} · {dt(x.at)}</div>{x.text}</div>)}
         {canWrite && current.status !== "closed" && current.status !== "spam" ? <form className="stack" onSubmit={async (e) => {
