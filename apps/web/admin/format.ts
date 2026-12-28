@@ -1,7 +1,8 @@
 export const TZ = "America/New_York";
 
 const LABELS: Record<string, string> = {
-  app_store: "App Store", play_store: "Google Play", stripe: "Stripe", comp: "Comped",
+  app_store: "App Store", play_store: "Google Play", stripe: "Stripe", comp: "Comped", all: "All",
+  delivered: "Delivered", sent: "Sent", bounced: "Bounced", complained: "Complained", opened: "Opened", clicked: "Clicked",
   past_due: "Past due", trialing: "Free week", active: "Active", canceled: "Canceled",
   success: "Succeeded", failure: "Failed", cancelled: "Canceled", skipped: "Skipped",
   bills: "Bills", lists: "List map", people: "People", appointees: "Appointees",
@@ -19,7 +20,7 @@ const LABELS: Record<string, string> = {
   billing_emails_on: "Turned billing emails on", billing_emails_off: "Turned billing emails off",
   follow_email_off: "Turned weekly email off", follow_email_on: "Turned weekly email on", follow_resend: "Resent the latest alert",
   signup_handled: "Marked a sign-up handled", signup_new: "Marked a sign-up new", signup_remove: "Removed a sign-up",
-  email_override_save: "Saved email copy", email_test_send: "Sent a test email", spend_import: "Imported ad spend",
+  email_override_save: "Saved email copy", email_override_reset: "Reset email copy", email_test_send: "Sent a test email", spend_import: "Imported ad spend",
   campaign_add: "Saved a campaign", admin_add: "Added an admin", admin_remove: "Removed an admin", admin_role: "Changed an admin role",
   roadmap_add: "Added a roadmap item", roadmap_update: "Updated a roadmap item", roadmap_delete: "Deleted a roadmap item",
 };

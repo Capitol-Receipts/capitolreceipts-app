@@ -25,7 +25,7 @@ const support = [
 
 export const PREVIEW = {
   me: { email: "owner@example.com", role: "owner", keys: { STRIPE_SECRET_KEY: true, RESEND_API_KEY: true, GH_ADMIN_TOKEN: false, REVENUECAT_WEBHOOK_AUTH: true, STRIPE_LIVE: false } },
-  badges: { support_open: 5, reports_open: 0, recent_errors: 0, needs_you: 5 },
+  badges: { support_open: 5, reports_open: 0, past_due: 1, recent_errors: 0, needs_you: 6 },
   overview: {
     stats: {
       users: 8, users_7d: 3, users_30d: 3, confirmed: 7, active_7d: 3, support_open: 5,
@@ -151,12 +151,20 @@ export function previewApi(action: string, body: Record<string, unknown> = {}) {
   if (action === "roadmap") return PREVIEW.roadmap;
   if (action === "announcements") return PREVIEW.announcements;
   if (action === "content") return PREVIEW.content;
-  if (action === "email_templates") return { templates: [
-    { key: "receipt", name: "Receipt", subject: "Your Capitol Receipts receipt", body: "Your payment went through and Pro is active." },
-    { key: "failed", name: "Payment failed", subject: "Your Capitol Receipts payment didn't go through", body: "Update your card to keep Pro." },
-    { key: "weekly_alert", name: "Weekly update", subject: "Your weekly Capitol Receipts update", body: "What the people you follow did this week, from public records." },
-    { key: "weekly_briefing", name: "Weekly briefing", subject: "Your week in Congress", body: "The trades, votes, laws, and lobbying from the last seven days." },
-  ] };
+  if (action === "email_templates") {
+    const html = (title: string, intro: string, extra: string) => `<!doctype html><html><body style="margin:0;background:#fff;font-family:Arial,sans-serif"><div style="max-width:600px;margin:0 auto;background:#fff"><div style="height:6px;background:#C8323A"></div><div style="padding:22px 28px 8px;background:#031C42;color:#fff;font-weight:800">Capitol Receipts</div><div style="padding:22px 28px 28px"><h1 style="margin:0 0 14px;color:#031C42;font-size:28px">${title}</h1><p style="margin:0 0 12px;font:16px/1.55 Arial,sans-serif;color:#1f2937">${intro}</p>${extra}<p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #C9D1E3;font-size:12.5px;color:#475569">Capitol Receipts. Reply to this email if you have a question.</p></div><div style="padding:20px 28px;background:#031C42;color:#CBD5E1;font-size:12px"><a href="https://app.capitolreceipts.com" style="color:#F39C52;text-decoration:none">app.capitolreceipts.com</a> · Terms · Privacy</div></div></body></html>`;
+    return { templates: [
+      { key: "receipt", name: "Receipt", subject: "Your Capitol Receipts receipt", body: "Your payment went through and Pro is active.", html: html("Thanks. You're paid up.", "Your payment went through and Pro is active.", "<p><b>Amount paid</b> $5.99</p><p><a href='https://app.capitolreceipts.com/?go=pro'>Open Capitol Receipts</a></p>") },
+      { key: "failed", name: "Payment failed", subject: "Your Capitol Receipts payment didn't go through", body: "Update your card to keep Pro.", html: html("Your payment didn't go through", "We could not charge your card.", "<p><a href='https://app.capitolreceipts.com/?go=pro'>Update my card</a></p>") },
+      { key: "upcoming", name: "Renewal reminder", subject: "Pro renews soon", body: "Your Pro plan renews automatically.", html: html("Your Pro year renews soon", "Your Pro plan renews automatically.", "<p><a href='https://app.capitolreceipts.com/?go=pro'>Review my plan</a></p>") },
+      { key: "trial_ending", name: "Free week ending", subject: "Your free trial of Pro ends soon", body: "The card on file will be charged unless you cancel.", html: html("Your free trial ends soon", "Your free trial ends soon.", "<p><a href='https://app.capitolreceipts.com/?go=pro'>Review my plan</a></p>") },
+      { key: "canceling", name: "Cancellation scheduled", subject: "Your Pro plan is set to end", body: "You will keep Pro until the period ends.", html: html("Your Pro plan is set to end", "You will keep Pro until the period ends.", "<p><a href='https://app.capitolreceipts.com/?go=pro'>Keep Pro</a></p>") },
+      { key: "ended", name: "Pro ended", subject: "Your Pro plan has ended", body: "Your account is still here, and it is free.", html: html("Your Pro plan has ended", "Your account is still here, and it is free.", "<p><a href='https://app.capitolreceipts.com/?go=pro'>Come back to Pro</a></p>") },
+      { key: "weekly_alert", name: "Weekly update", subject: "Your weekly Capitol Receipts update", body: "What the people you follow did this week, from public records.", html: html("Your week in Congress", "What the people you follow did this week.", "<p><b>Sen. Example</b>: 2 new trades.</p>") },
+      { key: "pro_alert", name: "Pro alert", subject: "Your Capitol Receipts alerts", body: "New filings on the people, stocks, and bills you watch.", html: html("Your Capitol Receipts alerts", "New filings on the people you watch.", "<p><b>Rep. Example</b>: bought ACME.</p>") },
+      { key: "weekly_briefing", name: "Weekly briefing", subject: "Your week in Congress", body: "The trades, votes, laws, and lobbying from the last seven days.", html: html("Your week in Congress", "The last seven days from public records.", "<p><b>Closest votes</b>: 218 to 214.</p>") },
+    ] };
+  }
   if (action === "keys") return { keys: PREVIEW.me.keys, github: false, stripe_live: false };
   if (action === "search") {
     const q = String(body.q || "").toLowerCase();

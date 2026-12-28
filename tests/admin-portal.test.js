@@ -74,6 +74,22 @@ test("roadmap still uses roadmap_items", () => {
   assert.match(src, /from\("roadmap_items"\)/);
 });
 
+test("email overrides keep the designed email and match sender keys", () => {
+  const src = read("supabase/functions/_shared/email-overrides.ts");
+  assert.match(src, /replace\(\/<p/);
+  assert.doesNotMatch(src, /capitolPoster/);
+  const admin = read("supabase/functions/admin/index.ts");
+  for (const key of ["receipt", "failed", "upcoming", "trial_ending", "canceling", "ended", "weekly_alert", "pro_alert", "weekly_briefing"]) {
+    assert.match(admin, new RegExp(`key: "${key}"`));
+  }
+  assert.match(read("supabase/functions/stripe-webhook/index.ts"), /applyEmailOverride\(db, e\.kind/);
+  assert.match(read("supabase/functions/send-alerts/index.ts"), /loadEmailOverrides/);
+  assert.match(admin, /email_override_reset/);
+  for (const action of ["me", "overview", "users", "support", "reports", "corrections", "signups", "emails", "settings", "roadmap", "marketing"]) {
+    assert.match(admin, new RegExp(`case "${action}"`));
+  }
+});
+
 test("new admin notes table is server only", () => {
   const sql = read("supabase/migrations/20261228190000_admin_portal_rebuild.sql");
   assert.match(sql, /admin_user_notes/);

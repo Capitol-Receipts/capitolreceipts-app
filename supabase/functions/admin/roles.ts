@@ -3,7 +3,7 @@ export const READS = [
   "me", "overview", "users", "user_detail", "search", "reports", "support", "corrections",
   "signups", "emails", "settings", "roadmap", "marketing", "follows", "follow_detail",
   "billing", "jobs", "audit", "analytics", "announcements", "content", "badges", "keys",
-  "email_templates",
+  "email_templates", "email_preview",
 ] as const;
 
 export const CAN: Record<string, string[]> = {
@@ -14,7 +14,7 @@ export const CAN: Record<string, string[]> = {
     "user_reset", "user_note", "report_update", "report_reply", "support_reply", "support_update",
     "support_spam", "correction_add", "correction_update", "follow_email", "follow_resend",
   ],
-  marketing: [...READS, "import_spend", "campaign_save", "announcement_save", "signup_update", "signup_remove"],
+  marketing: [...READS, "import_spend", "campaign_save", "announcement_save", "signup_update", "signup_remove", "email_override_save", "email_override_reset", "email_test_send"],
   readonly: [...READS],
 };
 

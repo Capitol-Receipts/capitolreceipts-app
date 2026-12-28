@@ -2,7 +2,8 @@
 // Reads go through service-only SQL functions; every change is written to public.admin_log.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { capitolPoster, htmlToText } from "../_shared/email-poster.ts";
-import { applyEmailOverride } from "../_shared/email-overrides.ts";
+import { applyOverrideCopy } from "../_shared/email-overrides.ts";
+import * as BillingMail from "../stripe-webhook/emails.ts";
 import { syncRoadmap } from "./roadmap.ts";
 import { allowed } from "./roles.ts";
 import { revenue, spost, sdel, stripeConfigured } from "./stripe.ts";
@@ -31,6 +32,23 @@ const GUIDES = [
   { slug: "how-to-read-congressional-roll-call-votes", title: "How to read congressional roll call votes" },
   { slug: "who-owns-a-stock", title: "Who owns a stock" },
 ];
+
+function designedEmail(key: string, override?: { subject?: string | null; body?: string | null } | null) {
+  const now = Math.floor(Date.now() / 1000);
+  const sample: Record<string, { subject: string; html: string }> = {
+    receipt: BillingMail.receipt({ amount: 599, plan: "monthly", paidAt: now, periodEnd: now + 30 * 86400, email: "reader@example.com" }),
+    failed: BillingMail.failed({ amount: 599, plan: "monthly", email: "reader@example.com" }),
+    upcoming: BillingMail.upcoming({ amount: 3999, plan: "yearly", renewsAt: now + 7 * 86400, email: "reader@example.com" }),
+    trial_ending: BillingMail.trialEnding({ amount: 599, plan: "monthly", endsAt: now + 2 * 86400, email: "reader@example.com" }),
+    canceling: BillingMail.canceling({ plan: "monthly", endsAt: now + 12 * 86400, email: "reader@example.com" }),
+    ended: BillingMail.ended({ email: "reader@example.com" }),
+    weekly_alert: { subject: "Your weekly Capitol Receipts update", html: capitolPoster({ title: "Your week in Congress", preheader: "What the people you follow did this week.", kicker: "WEEKLY UPDATE", art: "ticker", body: `<p style="font:15px/1.6 Arial,sans-serif;color:#334155;margin:0 0 12px">What the people you follow did, from public records.</p><p><b>Sen. Example</b>: 2 new trades this week.</p>`, foot: `Change your alerts in <a href="https://app.capitolreceipts.com" style="color:#2557A8">the app</a>.` }) },
+    pro_alert: { subject: "Your Capitol Receipts alerts", html: capitolPoster({ title: "Your Capitol Receipts alerts", preheader: "New filings on the people, stocks, and bills you watch.", kicker: "PRO ALERTS", pro: true, art: "ticker", body: `<p style="font:15px/1.6 Arial,sans-serif;color:#334155;margin:0 0 12px">New filings on the people, stocks, and bills you asked us to watch, from public records.</p><p><b>Rep. Example</b>: bought ACME, $1,001 to $15,000.</p>`, foot: `Change your alerts in <a href="https://app.capitolreceipts.com" style="color:#2557A8">the app</a>.` }) },
+    weekly_briefing: { subject: "Your week in Congress", html: capitolPoster({ title: "Your week in Congress", preheader: "The trades, votes, laws and lobbying fights from the last seven days.", kicker: "PRO BRIEFING", pro: true, art: "dome", body: `<p style="font:15px/1.6 Arial,sans-serif;color:#334155;margin:0 0 12px">The trades, votes, laws and lobbying fights from the last seven days, from public records.</p><p><b>Closest votes</b>: House, Passed 218 to 214.</p>`, foot: `Turn off the weekly briefing in Alert settings.` }) },
+  };
+  const base = sample[key] || sample.receipt;
+  return applyOverrideCopy(base, override).html;
+}
 
 Deno.serve(async (req) => {
   const h = cors(req.headers.get("origin"));
@@ -77,7 +95,8 @@ Deno.serve(async (req) => {
           db.from("service_status").select("ok"),
         ]);
         const recent_errors = (status.data || []).filter((x: any) => !x.ok).length;
-        return json({ support_open: support_open || 0, reports_open: reports_open || 0, recent_errors, needs_you: (support_open || 0) + (reports_open || 0) + recent_errors });
+        const { count: past_due } = await db.from("subscriptions").select("user_id", { count: "exact", head: true }).eq("status", "past_due");
+        return json({ support_open: support_open || 0, reports_open: reports_open || 0, past_due: past_due || 0, recent_errors, needs_you: (support_open || 0) + (reports_open || 0) + (past_due || 0) + recent_errors });
       }
 
       case "search":
@@ -185,8 +204,7 @@ Deno.serve(async (req) => {
 
       case "user_comp": {
         const months = Math.max(1, Math.min(24, Number(b.months) || 1));
-        const reason = String(b.reason || "").trim();
-        if (reason.length < 3) return json({ error: "Give a reason for this comp." }, 400);
+        const reason = String(b.reason || "").trim() || "Changed from the admin portal";
         const { data: sub } = await db.from("subscriptions").select("status,plan,stripe_sub").eq("user_id", b.user_id).maybeSingle();
         if (sub?.stripe_sub && ["active", "trialing", "past_due"].includes(sub.status)) return json({ error: "This person already pays through Stripe." }, 400);
         const end = new Date(Date.now() + months * 30.4 * 864e5).toISOString();
@@ -196,8 +214,7 @@ Deno.serve(async (req) => {
       }
 
       case "user_uncomp": {
-        const reason = String(b.reason || "").trim();
-        if (reason.length < 3) return json({ error: "Give a reason for removing this comp." }, 400);
+        const reason = String(b.reason || "").trim() || "Changed from the admin portal";
         await one(db.from("subscriptions").update({ status: "canceled", period_end: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("user_id", b.user_id).eq("plan", "comp"));
         await log("remove_comp", { user_id: b.user_id }, { reason });
         return json({ ok: true });
@@ -410,7 +427,15 @@ Deno.serve(async (req) => {
         ];
         const { data: rows } = await db.from("email_template_overrides").select("*");
         const by = new Map((rows || []).map((r: any) => [r.key, r]));
-        return json({ templates: defaults.map((d) => ({ ...d, override: by.get(d.key) || null, subject: by.get(d.key)?.subject || d.subject, body: by.get(d.key)?.body || d.body })) });
+        return json({ templates: defaults.map((d) => ({ ...d, override: by.get(d.key) || null, subject: by.get(d.key)?.subject || d.subject, body: by.get(d.key)?.body || d.body, html: designedEmail(d.key, by.get(d.key)) })) });
+      }
+
+      case "email_override_reset": {
+        const key = String(b.key || "");
+        if (!key) return json({ error: "Pick a template." }, 400);
+        await db.from("email_template_overrides").delete().eq("key", key);
+        await log("email_override_reset", { key });
+        return json({ ok: true });
       }
 
       case "email_override_save": {
@@ -426,7 +451,7 @@ Deno.serve(async (req) => {
       case "email_test_send": {
         if (!RESEND) return json({ error: "Email isn't set up (RESEND_API_KEY)." }, 500);
         const key = String(b.key || "receipt");
-        const built = await applyEmailOverride(db, key, { subject: String(b.subject || "Capitol Receipts test"), html: capitolPoster({ title: String(b.subject || "Capitol Receipts test"), preheader: "Test send", kicker: "TEST", art: "dome", body: `<div style="white-space:pre-wrap">${String(b.body || "This is a test of the current template.").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!))}</div>`, foot: "Sent only to the signed-in admin." }) });
+        const built = applyOverrideCopy({ subject: String(b.subject || "Capitol Receipts test"), html: designedEmail(key, null) }, { subject: b.subject, body: b.body });
         const r = await fetch("https://api.resend.com/emails", { method: "POST",
           headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" },
           body: JSON.stringify({ from: "Capitol Receipts <hello@capitolreceipts.com>", to: [me], subject: "[Test] " + built.subject, html: built.html, text: built.text }) });
@@ -466,7 +491,8 @@ Deno.serve(async (req) => {
           one(db.from("billing_email_log").select("*").order("sent_at", { ascending: false }).limit(50)),
           one(db.from("alert_log").select("user_id,last_sent").not("last_sent", "is", null).order("last_sent", { ascending: false }).limit(50)),
         ]);
-        const listed = await db.rpc("admin_users", { p_q: "", p_lim: 200, p_off: 0, p_only: "all", p_include_test: true });
+        let listed = await db.rpc("admin_users", { p_q: "", p_lim: 200, p_off: 0, p_only: "all", p_include_test: true });
+        if (listed.error) listed = await db.rpc("admin_users", { p_q: "", p_lim: 200, p_off: 0, p_only: "all" });
         const emailsById: Record<string, string> = {};
         for (const u of listed.data?.rows || []) emailsById[u.id] = u.email;
         for (const a of alerts || []) (a as any).email = emailsById[a.user_id] || "";

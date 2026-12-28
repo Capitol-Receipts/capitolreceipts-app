@@ -67,18 +67,23 @@ function Icon({ name }: { name: string }) {
 function Bars({ pairs, color }: { pairs: [string, number][]; color: string }) {
   if (!pairs.length || pairs.every((p) => !p[1])) return <div className="empty">No data yet.</div>;
   const W = 640, H = 150, padL = 28, padB = 22, n = pairs.length || 1, mx = Math.max(1, ...pairs.map((p) => p[1])), bw = (W - padL) / n;
+  const ticks = [...new Set(mx <= 2 ? [0, mx] : [0, Math.round(mx / 2), mx])];
+  const short = (isoDate: string) => {
+    const d = new Date(isoDate + "T12:00:00Z");
+    return Number.isNaN(d.getTime()) ? isoDate : d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  };
   return (
     <svg viewBox={`0 0 ${W} ${H + padB}`} role="img" aria-label="New accounts by day">
-      {[0, 0.5, 1].map((f) => {
-        const y = H - H * f;
-        return <g key={f}><line x1={padL} x2={W} y1={y} y2={y} stroke="var(--line)" /><text x={0} y={y + 4} fontSize="10" fill="var(--soft)">{Math.round(mx * f)}</text></g>;
+      {ticks.map((t) => {
+        const y = H - (t / mx) * H;
+        return <g key={t}><line x1={padL} x2={W} y1={y} y2={y} stroke="var(--line)" /><text x={0} y={y + 4} fontSize="10" fill="var(--soft)">{t}</text></g>;
       })}
       {pairs.map((p, i) => {
         const h = (p[1] / mx) * (H - 8);
-        return <rect key={p[0] + i} x={padL + i * bw + 2} y={H - h} width={Math.max(2, bw - 4)} height={h} rx="2" fill={color}><title>{p[0]}: {p[1]}</title></rect>;
+        return <rect key={p[0] + i} x={padL + i * bw + 2} y={H - h} width={Math.max(2, bw - 4)} height={h} rx="2" fill={color}><title>{short(p[0])}: {p[1]}</title></rect>;
       })}
-      <text x={padL} y={H + 16} fontSize="10" fill="var(--soft)">{pairs[0]?.[0] || ""}</text>
-      <text x={W} y={H + 16} fontSize="10" fill="var(--soft)" textAnchor="end">{pairs[pairs.length - 1]?.[0] || ""}</text>
+      <text x={padL} y={H + 16} fontSize="10" fill="var(--soft)">{short(pairs[0]?.[0] || "")}</text>
+      <text x={W} y={H + 16} fontSize="10" fill="var(--soft)" textAnchor="end">{short(pairs[pairs.length - 1]?.[0] || "")}</text>
     </svg>
   );
 }
@@ -176,7 +181,7 @@ export default function AdminApp() {
   const live = me.keys?.STRIPE_LIVE;
 
   return (
-    <div className="app">
+    <div className={"app" + (collapsed ? " collapsed" : "")}>
       {drawerNav ? <div className="drawer-back" onClick={() => setDrawerNav(false)} /> : null}
       <nav className={"rail" + (collapsed ? " collapsed" : "") + (drawerNav ? " open" : "")} aria-label="Admin sections">
         <div className="brand">{LOGO}{collapsed ? null : <>Capitol Receipts <em>Admin</em></>}</div>
@@ -198,6 +203,7 @@ export default function AdminApp() {
         </div>
         <button className="collapse" onClick={() => setCollapsed((c) => !c)} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}>{collapsed ? "»" : "« Collapse"}</button>
       </nav>
+      <div className="shell">
       <header className={"top" + (collapsed ? " collapsed" : "")}>
         <button className="btn ghost menu-btn" onClick={() => setDrawerNav((o) => !o)} aria-label="Open sections">Menu</button>
         <div className="crumb">{meta?.title}</div>
@@ -212,12 +218,13 @@ export default function AdminApp() {
           ) : null}
         </div>
         <span className="pill-env">{preview ? "Preview" : live ? "Live" : "Test mode"}</span>
-        {badges.needs_you ? <button className="needs" onClick={() => go(badges.support_open ? "support" : badges.reports_open ? "reports" : "health")}>{badges.needs_you} need you</button> : null}
+        {badges.needs_you ? <button className="needs" onClick={() => go(badges.support_open ? "support" : badges.reports_open ? "reports" : badges.past_due ? "billing" : "health")}>{badges.needs_you} need you</button> : null}
         <div className="who"><span>{me.email}<br />{label(me.role, "Owner")}</span><button onClick={async () => { if (!preview) await client().auth.signOut(); setMe(null); }}>Sign out</button></div>
       </header>
       <main className={"stage" + (collapsed ? " collapsed" : "")}>
         <Section view={view} role={me.role || "owner"} note={note} go={go} preview={preview} />
       </main>
+      </div>
       {toast ? <div className="toast" role="status" aria-live="polite">{toast}</div> : null}
     </div>
   );
@@ -322,6 +329,7 @@ function Overview({ data, go }: { data: Any; go: (v: string) => void }) {
     s.past_due ? { label: `${num(s.past_due)} past due`, go: "billing" } : null,
     ...down.map((x: Any) => ({ label: `${text(x.label)} is down`, go: "health" })),
   ].filter(Boolean) as { label: string; go: string }[];
+  const needsCount = (Number(s.support_open) || 0) + (Number(s.reports_open) || 0) + (Number(s.past_due) || 0) + down.length;
   return (
     <>
       {down.length ? <div className="card errbox" style={{ marginBottom: 14 }}><b>Down right now:</b> {down.map((x: Any) => x.label).join(", ")}</div> : null}
@@ -337,14 +345,14 @@ function Overview({ data, go }: { data: Any; go: (v: string) => void }) {
       </div>
       <div className="grid2" style={{ marginTop: 14 }}>
         <div className="card chart"><b>New accounts, last 30 days</b><Bars pairs={sig} color="var(--blue)" /></div>
-        <div className="card"><b>Needs you</b>
+        <div className="card"><b>Needs you{needsCount ? ` (${needsCount})` : ""}</b>
           {needs.length ? needs.map((n) => <button key={n.label} className="need-row" onClick={() => go(n.go)}>{n.label}</button>) : <div className="empty">Nothing needs you right now.</div>}
         </div>
       </div>
       <h2>Data</h2>
       <div className="data-grid">
         <div><span>Records as of</span><b>{asOf(s.data_asof) || "Unknown"}</b></div>
-        <div><span>Last database refresh</span><b>{s.data_updated?.at ? dt(s.data_updated.at) : "Unknown"}</b><div className="muted">{s.data_updated?.at ? ago(s.data_updated.at) : ""}</div></div>
+        <div><span>Last database refresh</span><b>{s.data_updated?.at ? dt(s.data_updated.at) : "Unknown"}</b>{s.data_updated?.at ? <small className="muted">{ago(s.data_updated.at)}</small> : null}</div>
         <div><span>Billing emails</span><b>{s.billing_emails_on ? "On" : "Off"}</b></div>
       </div>
       <h2>Recent changes</h2>
@@ -679,7 +687,7 @@ function Support({ rows, note, reload, canWrite, go }: { rows: Any[]; note: (t: 
   const [sel, setSel] = useState<Any | null>(null);
   const current = list.find((r) => r.id === sel?.id) || list[0] || null;
   return <>
-    <div className="bar"><div className="seg">{["open", "answered", "closed", "spam", "all"].map((k) => <button key={k} aria-pressed={f === k} onClick={() => setF(k)}>{label(k)} ({k === "all" ? all.length : all.filter((r) => r.status === k).length})</button>)}</div></div>
+    <div className="bar"><div className="seg">{["open", "answered", "closed", "spam", "all"].map((k) => <button key={k} aria-pressed={f === k} onClick={() => setF(k)}>{label(k, k === "all" ? "All" : k)} ({k === "all" ? all.length : all.filter((r) => r.status === k).length})</button>)}</div></div>
     <div className="inbox">
       <div>
         {list.map((r) => <button key={r.id} className="thread" aria-current={current?.id === r.id} onClick={() => setSel(r)}>
@@ -710,6 +718,30 @@ function Support({ rows, note, reload, canWrite, go }: { rows: Any[]; note: (t: 
   </>;
 }
 
+function EmailTemplates({ templates, can, note, reload }: { templates: Any[]; can: boolean; note: (t: string) => void; reload: () => void; preview: boolean }) {
+  const list = templates.length ? templates : [];
+  const [key, setKey] = useState(list[0]?.key || "receipt");
+  const t = list.find((x) => x.key === key) || list[0];
+  const [subject, setSubject] = useState(String(t?.subject || ""));
+  const [body, setBody] = useState(String(t?.body || ""));
+  useEffect(() => { setSubject(String(t?.subject || "")); setBody(String(t?.body || "")); }, [t?.key, t?.subject, t?.body]);
+  if (!t) return <div className="card empty">No templates yet.</div>;
+  const safe = body.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] || c));
+  const html = String(t.html || "").replace(/<p[\s>][\s\S]*?<\/p>/i, body ? `<p style="margin:0 0 12px;font:16px/1.55 Arial,sans-serif;color:#1f2937">${safe}</p>` : "$&");
+  return <div className="card form">
+    <label>Template<select value={key} onChange={(e) => setKey(e.target.value)}>{list.map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}</select></label>
+    <label>Subject<input value={subject} onChange={(e) => setSubject(e.target.value)} /></label>
+    <label>Intro paragraph<textarea value={body} onChange={(e) => setBody(e.target.value)} /></label>
+    <p className="muted">The intro replaces the first paragraph. Receipt lines, alerts, buttons, and footer links stay as designed.</p>
+    <iframe className="mail-preview" title={t.name + " preview"} sandbox="" srcDoc={html || `<p>${subject}</p>`} />
+    {can ? <div className="bar">
+      <button className="btn" type="button" onClick={async () => { await api("email_override_save", { key: t.key, subject, body }); note("Template saved."); reload(); }}>Save copy</button>
+      <button className="btn secondary" type="button" onClick={async () => { await api("email_override_reset", { key: t.key }); note("Reset to the default copy."); reload(); }}>Reset to default</button>
+      <button className="btn secondary" type="button" onClick={async () => { await api("email_test_send", { key: t.key, subject, body }); note("Test sent to you."); }}>Send test to me</button>
+    </div> : null}
+  </div>;
+}
+
 function Comms({ data, role, note, reload }: { data: Any; role: string; note: (t: string) => void; reload: () => void }) {
   const e = data.emails || {};
   const can = role === "owner" || role === "admin" || role === "marketing";
@@ -726,26 +758,17 @@ function Comms({ data, role, note, reload }: { data: Any; role: string; note: (t
     </tbody></table></div>
     <h2>Delivered through Resend</h2>
     {(e.recent || []).length ? <div className="tbl"><table><thead><tr><th>When</th><th>To</th><th>Subject</th><th>Status</th></tr></thead><tbody>
-      {e.recent.map((x: Any, i: number) => <tr key={i}><td>{dt(x.at)}</td><td>{text(x.to)}</td><td>{text(x.subject)}</td><td>{text(x.status, "sent")}</td></tr>)}
+      {e.recent.map((x: Any, i: number) => <tr key={i}><td>{dt(x.at)}</td><td>{text(x.to)}</td><td>{text(x.subject)}</td><td>{statusPill(x.status || "sent")}</td></tr>)}
     </tbody></table></div> : <div className="card muted">{e.resend ? "No recent emails, or Resend’s list is not available on this plan." : "Waiting on: Resend API key (owner)."}</div>}
     <h2>Guides and public pages</h2>
     <div className="tbl"><table><thead><tr><th>Page</th><th></th></tr></thead><tbody>
       {(data.content?.guides || []).map((g: Any) => <tr key={g.slug}><td>{g.title}</td><td><a href={g.url} target="_blank" rel="noopener">Open</a></td></tr>)}
     </tbody></table></div>
     <h2>Email templates</h2>
-    {(data.templates?.templates || []).map((t: Any) => <form key={t.key} className="card form" style={{ marginBottom: 10 }} onSubmit={async (ev) => {
-      ev.preventDefault(); const fd = new FormData(ev.currentTarget);
-      await api("email_override_save", { key: t.key, subject: fd.get("subject"), body: fd.get("body") }); note("Template saved. Senders use this copy, or the current copy if a field is empty."); reload();
-    }}>
-      <b>{t.name}</b>
-      <label>Subject<input name="subject" defaultValue={t.subject} /></label>
-      <label>Body<textarea name="body" defaultValue={t.body} /></label>
-      <div className="card" style={{ background: "var(--sel)" }}><div className="muted">Preview</div><b>{t.subject}</b><p>{t.body}</p></div>
-      {can ? <div className="bar"><button className="btn" type="submit">Save copy</button><button className="btn secondary" type="button" onClick={async () => { await api("email_test_send", { key: t.key, subject: t.subject, body: t.body }); note("Test sent to you."); }}>Send test to me</button></div> : null}
-    </form>)}
+    <EmailTemplates templates={data.templates?.templates || []} can={can} note={note} reload={reload} preview={false} />
     <h2>Hub announcements</h2>
     {(data.announcements || []).map((a: Any) => <div className="card" key={a.id} style={{ marginBottom: 8 }}><b>{a.title}</b><p>{a.body}</p></div>)}
-    {can ? <form className="card" onSubmit={async (ev) => { ev.preventDefault(); const fd = new FormData(ev.currentTarget); await api("announcement_save", { title: fd.get("title"), body: fd.get("body") }); note("Announcement saved."); reload(); }}>
+    {can ? <form className="card form" onSubmit={async (ev) => { ev.preventDefault(); const fd = new FormData(ev.currentTarget); await api("announcement_save", { title: fd.get("title"), body: fd.get("body") }); note("Announcement saved."); reload(); }}>
       <label>Title<input name="title" required /></label>
       <label>Body<textarea name="body" /></label>
       <button className="btn" type="submit">Save announcement</button>
