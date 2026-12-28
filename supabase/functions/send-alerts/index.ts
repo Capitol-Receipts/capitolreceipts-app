@@ -7,6 +7,7 @@
 import { parseBody, sendAlertsBody } from "../_shared/schemas.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { capitolPoster, htmlToText } from "../_shared/email-poster.ts";
+import { applyEmailOverride } from "../_shared/email-overrides.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 // Server key: the new secret key (SUPABASE_SECRET_KEYS, named "default") only. The old service_role key is no
@@ -196,8 +197,9 @@ async function briefing(db: any, dry: boolean) {
     if (dry) { sent++; continue; }
     const { data: ud } = await db.auth.admin.getUserById(id);
     const email = ud?.user?.email; if (!email) continue;
+    const built = await applyEmailOverride(db, "weekly_briefing", { subject: `Your week in Congress: ${trades.length.toLocaleString()} new trades${close.length ? `, ${close.length} close votes` : ""}`, html });
     const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json", "Idempotency-Key": `briefing-${wk}-${id}` },
-      body: JSON.stringify({ from: FROM, to: [email], subject: `Your week in Congress: ${trades.length.toLocaleString()} new trades${close.length ? `, ${close.length} close votes` : ""}`, html }) });
+      body: JSON.stringify({ from: FROM, to: [email], subject: built.subject, html: built.html }) });
     if (r.ok) { sent++; const st = logBy.get(id)?.state || {}; await db.from("alert_log").upsert({ user_id: id, last_sent: logBy.get(id)?.last_sent || null, state: { ...st, briefing: wk } }); }
     else errors.push(`${r.status} ${(await r.text()).slice(0, 160)}`);
   }
@@ -308,17 +310,18 @@ Deno.serve(async (req) => {
     const html = capitolPoster({ title: pro ? "Your Capitol Receipts alerts" : "Your week in Congress", preheader: pro ? "New filings on the people, stocks, and bills you watch." : "What the people you follow did this week, from public records.", kicker: pro ? "PRO ALERTS" : "WEEKLY BRIEFING", pro, art: "ticker", body: `<p style="font:15px/1.6 Arial,sans-serif;color:#334155;margin:0 0 12px">${pro ? "New filings on the people, stocks, and bills you asked us to watch, from public records." : "What the people you follow did, from public records."}</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${parts.join("")}${upsell}</table>`, foot: `Trades are reported in ranges and can be filed up to 45 days after the trade. A committee link means the company's industry falls under a committee the member sits on; it is not proof of wrongdoing. <a href="${APP}" style="color:#2557A8">Change your alerts</a> in the app.` });
     const count = seenKeys.size;
     const subject = pro && count ? `${count} new trade${count === 1 ? "" : "s"} to know about` : pro && billParts.length ? "Updates on bills you watch" : pro ? "Your Capitol Receipts alerts" : "Your weekly Capitol Receipts update";
+    const built = await applyEmailOverride(db, pro ? "pro_alert" : "weekly_alert", { subject, html });
     if (dry) { sent++; continue; }
     // same alert on their iPhone, if they turned it on in the app
     try {
       const first = fresh.find((t) => seenKeys.has(t.key));
       const line = first ? plain(`${first.chamber === "Senate" ? "Sen." : "Rep."} ${first.name} ${what(first)}`) : plain(billParts[0] || "");
-      if (line) await pushTo(db, u.user_id, subject, count > 1 ? `${line}, and ${count - 1} more` : line, first ? { member: first.member_id } : {});
+      if (line) await pushTo(db, u.user_id, built.subject, count > 1 ? `${line}, and ${count - 1} more` : line, first ? { member: first.member_id } : {});
     } catch (e) { errors.push(`push ${String(e).slice(0, 120)}`); }
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: FROM, to: [email], subject, html, text: htmlToText(html) }),
+      body: JSON.stringify({ from: FROM, to: [email], subject: built.subject, html: built.html, text: built.text || htmlToText(built.html) }),
     });
     if (r.ok) { sent++; await db.from("alert_log").upsert({ user_id: u.user_id, last_sent: new Date().toISOString(), state }); }
     else errors.push(`${r.status} ${(await r.text()).slice(0, 200)}`);

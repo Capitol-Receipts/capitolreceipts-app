@@ -2,6 +2,7 @@
 // Reads go through service-only SQL functions; every change is written to public.admin_log.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { capitolPoster, htmlToText } from "../_shared/email-poster.ts";
+import { applyEmailOverride } from "../_shared/email-overrides.ts";
 import { syncRoadmap } from "./roadmap.ts";
 import { allowed } from "./roles.ts";
 import { revenue, spost, sdel, stripeConfigured } from "./stripe.ts";
@@ -341,19 +342,134 @@ Deno.serve(async (req) => {
         return json({ ok: true });
       }
 
+      case "correction_update": {
+        const row = { fixed_on: b.fixed_on || new Date().toISOString().slice(0, 10), page: String(b.page || "").slice(0, 200), what: String(b.what || "").slice(0, 1000), before: b.before ? String(b.before).slice(0, 500) : null, after: b.after ? String(b.after).slice(0, 500) : null };
+        if (!row.page || !row.what) return json({ error: "Page and what changed are required." }, 400);
+        await one(db.from("corrections").update(row).eq("id", b.id));
+        await log("correction_update", { id: b.id, ...row });
+        return json({ ok: true });
+      }
+
       case "correction_delete":
         await one(db.from("corrections").delete().eq("id", b.id));
         await log("correction_delete", { id: b.id });
         return json({ ok: true });
 
-      case "signups":
-        return json(await one(db.from("signups").select("*").order("created_at", { ascending: false }).limit(500)));
+      case "report_reply": {
+        const text = String(b.text || "").trim().slice(0, 4000);
+        if (text.length < 2) return json({ error: "Write a reply first." }, 400);
+        const { data: t } = await db.from("reports").select("id,email,message,replies,page").eq("id", b.id).maybeSingle();
+        if (!t) return json({ error: "Report not found." }, 404);
+        if (!t.email) return json({ error: "This report has no email to reply to." }, 400);
+        if (!RESEND) return json({ error: "Email isn't set up (RESEND_API_KEY)." }, 500);
+        const html = capitolPoster({ title: "About the mistake you reported", preheader: text.slice(0, 140), kicker: "CORRECTIONS", art: "dome", body: `<div style="white-space:pre-wrap">${text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!))}</div>`, foot: "Capitol Receipts. Thank you for helping keep the records accurate." });
+        const r = await fetch("https://api.resend.com/emails", { method: "POST",
+          headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ from: "Capitol Receipts <corrections@capitolreceipts.com>", to: [t.email], subject: "About the mistake you reported", html, text: htmlToText(html) }) });
+        if (!r.ok) return json({ error: `Email failed: ${r.status}` }, 502);
+        const replies = [...(t.replies || []), { at: new Date().toISOString(), by: me, text }];
+        const { error } = await db.from("reports").update({ replies, note: text }).eq("id", t.id);
+        if (error) await db.from("reports").update({ note: text }).eq("id", t.id);
+        await log("report_reply", { id: t.id });
+        return json({ ok: true });
+      }
+
+      case "follow_email": {
+        const on = !!b.on;
+        const { data: prefs } = await db.from("user_prefs").select("alerts").eq("user_id", b.user_id).maybeSingle();
+        const alerts = { ...(prefs?.alerts || {}), email: on };
+        await one(db.from("user_prefs").upsert({ user_id: b.user_id, alerts, updated_at: new Date().toISOString() }));
+        await log(on ? "follow_email_on" : "follow_email_off", { user_id: b.user_id }, { reason: String(b.reason || "") || null });
+        return json({ ok: true });
+      }
+
+      case "follow_resend": {
+        const { data: auth } = await db.auth.admin.getUserById(b.user_id);
+        if (!auth?.user?.email) return json({ error: "No email on this account." }, 400);
+        if (!RESEND) return json({ error: "Email isn't set up (RESEND_API_KEY)." }, 500);
+        const html = capitolPoster({ title: "Your Capitol Receipts update", preheader: "A fresh copy of your latest alert.", kicker: "ALERTS", art: "dome", body: `<p>Here is a fresh copy of your latest Capitol Receipts update. Open the app to see the people, stocks, and bills you follow.</p>`, foot: "You can turn these emails off in Alert settings." });
+        const r = await fetch("https://api.resend.com/emails", { method: "POST",
+          headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ from: "Capitol Receipts <alerts@capitolreceipts.com>", to: [auth.user.email], subject: "Your Capitol Receipts update", html, text: htmlToText(html) }) });
+        if (!r.ok) return json({ error: `Email failed: ${r.status}` }, 502);
+        await log("follow_resend", { user_id: b.user_id });
+        return json({ ok: true });
+      }
+
+      case "email_templates": {
+        const defaults = [
+          { key: "receipt", name: "Receipt", subject: "Your Capitol Receipts receipt", body: "Your payment went through and Pro is active." },
+          { key: "failed", name: "Payment failed", subject: "Your Capitol Receipts payment didn't go through", body: "Update your card to keep Pro." },
+          { key: "upcoming", name: "Renewal reminder", subject: "Pro renews soon", body: "Your Pro plan renews automatically." },
+          { key: "trial_ending", name: "Free week ending", subject: "Your free trial of Pro ends soon", body: "The card on file will be charged unless you cancel." },
+          { key: "canceling", name: "Cancellation scheduled", subject: "Your Pro plan is set to end", body: "You will keep Pro until the period ends." },
+          { key: "ended", name: "Pro ended", subject: "Your Pro plan has ended", body: "Your account is still here, and it is free." },
+          { key: "weekly_alert", name: "Weekly update", subject: "Your weekly Capitol Receipts update", body: "What the people you follow did this week, from public records." },
+          { key: "pro_alert", name: "Pro alert", subject: "Your Capitol Receipts alerts", body: "New filings on the people, stocks, and bills you watch." },
+          { key: "weekly_briefing", name: "Weekly briefing", subject: "Your week in Congress", body: "The trades, votes, laws, and lobbying from the last seven days." },
+        ];
+        const { data: rows } = await db.from("email_template_overrides").select("*");
+        const by = new Map((rows || []).map((r: any) => [r.key, r]));
+        return json({ templates: defaults.map((d) => ({ ...d, override: by.get(d.key) || null, subject: by.get(d.key)?.subject || d.subject, body: by.get(d.key)?.body || d.body })) });
+      }
+
+      case "email_override_save": {
+        const key = String(b.key || "");
+        if (!key) return json({ error: "Pick a template." }, 400);
+        const row = { key, subject: String(b.subject || "").slice(0, 200) || null, body: String(b.body || "").slice(0, 8000) || null, updated_at: new Date().toISOString(), updated_by: me };
+        const { error } = await db.from("email_template_overrides").upsert(row);
+        if (error) return json({ error: "Template overrides need the latest database migration." }, 400);
+        await log("email_override_save", { key });
+        return json({ ok: true });
+      }
+
+      case "email_test_send": {
+        if (!RESEND) return json({ error: "Email isn't set up (RESEND_API_KEY)." }, 500);
+        const key = String(b.key || "receipt");
+        const built = await applyEmailOverride(db, key, { subject: String(b.subject || "Capitol Receipts test"), html: capitolPoster({ title: String(b.subject || "Capitol Receipts test"), preheader: "Test send", kicker: "TEST", art: "dome", body: `<div style="white-space:pre-wrap">${String(b.body || "This is a test of the current template.").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!))}</div>`, foot: "Sent only to the signed-in admin." }) });
+        const r = await fetch("https://api.resend.com/emails", { method: "POST",
+          headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ from: "Capitol Receipts <hello@capitolreceipts.com>", to: [me], subject: "[Test] " + built.subject, html: built.html, text: built.text }) });
+        if (!r.ok) return json({ error: `Email failed: ${r.status}` }, 502);
+        await log("email_test_send", { key, to: me });
+        return json({ ok: true });
+      }
+
+      case "signups": {
+        let q = db.from("signups").select("*").order("created_at", { ascending: false }).limit(500);
+        if (b.status && b.status !== "all") q = q.eq("status", b.status);
+        else q = q.neq("status", "removed");
+        const { data, error } = await q;
+        if (error) return json(await one(db.from("signups").select("*").order("created_at", { ascending: false }).limit(500)));
+        return json(data);
+      }
+
+      case "signup_update": {
+        const status = ["new", "handled", "removed"].includes(b.status) ? b.status : "handled";
+        const { error } = await db.from("signups").update({ status }).eq("id", b.id);
+        if (error) return json({ error: "Sign-up status needs the latest database migration." }, 400);
+        await log("signup_" + status, { id: b.id });
+        return json({ ok: true });
+      }
+
+      case "signup_remove": {
+        const { error } = await db.from("signups").update({ status: "removed" }).eq("id", b.id);
+        if (error) {
+          await one(db.from("signups").delete().eq("id", b.id));
+        }
+        await log("signup_remove", { id: b.id }, { reason: String(b.reason || "") || null });
+        return json({ ok: true });
+      }
 
       case "emails": {
         const [billing, alerts] = await Promise.all([
           one(db.from("billing_email_log").select("*").order("sent_at", { ascending: false }).limit(50)),
           one(db.from("alert_log").select("user_id,last_sent").not("last_sent", "is", null).order("last_sent", { ascending: false }).limit(50)),
         ]);
+        const listed = await db.rpc("admin_users", { p_q: "", p_lim: 200, p_off: 0, p_only: "all", p_include_test: true });
+        const emailsById: Record<string, string> = {};
+        for (const u of listed.data?.rows || []) emailsById[u.id] = u.email;
+        for (const a of alerts || []) (a as any).email = emailsById[a.user_id] || "";
         let recent: any[] = [];
         if (RESEND) {
           try {
@@ -372,6 +488,17 @@ Deno.serve(async (req) => {
       case "billing": {
         const rev = await revenue().catch((e) => ({ configured: stripeConfigured(), error: String((e as Error).message || e) }));
         const { data: local } = await db.from("subscriptions").select("user_id,status,plan,source,period_end,trial_ends,stripe_customer,stripe_sub,store_ref,updated_at").order("updated_at", { ascending: false }).limit(100);
+        const ids = [...new Set((local || []).map((s: any) => s.user_id).filter(Boolean))];
+        const emails: Record<string, string> = {};
+        if (ids.length) {
+          const listed = await db.rpc("admin_users", { p_q: "", p_lim: 200, p_off: 0, p_only: "all", p_include_test: true });
+          for (const u of listed.data?.rows || []) emails[u.id] = u.email;
+          if (!listed.data?.rows) {
+            const fallback = await db.rpc("admin_users", { p_q: "", p_lim: 200, p_off: 0, p_only: "all" });
+            for (const u of fallback.data?.rows || []) emails[u.id] = u.email;
+          }
+        }
+        for (const s of local || []) (s as any).email = emails[s.user_id] || "";
         const sources = { stripe: 0, app_store: 0, play_store: 0, comp: 0, other: 0 };
         for (const s of local || []) {
           const k = (s.source || "other") as keyof typeof sources;

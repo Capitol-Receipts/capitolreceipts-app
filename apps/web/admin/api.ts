@@ -8,7 +8,8 @@ let sb: SupabaseClient | null = null;
 
 export function isPreview() {
   if (typeof window === "undefined") return false;
-  const host = location.hostname;
+  const host = location.hostname.toLowerCase();
+  if (host === "admin.capitolreceipts.com" || host.endsWith(".capitolreceipts.com") || host.endsWith(".vercel.app")) return false;
   const local = host === "localhost" || host === "127.0.0.1" || host.endsWith(".localhost");
   return local && new URLSearchParams(location.search).get("preview") === "1";
 }

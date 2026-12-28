@@ -53,8 +53,8 @@ export const PREVIEW = {
   reports: [] as unknown[],
   corrections: [{ id: 1, fixed_on: day(12), page: "Rep. Example, stock trades", what: "Corrected a filing date after a reader report.", before: "Mar 2", after: "Mar 3" }],
   signups: [
-    { id: 1, created_at: iso(10), kind: "list", email: "press@example.com", name: "Press desk", org: "Local paper", note: "Weekly records" },
-    { id: 2, created_at: iso(40), kind: "newsroom", email: "news@example.com", name: "Newsroom", org: "City desk", team_size: "4" },
+    { id: 1, created_at: iso(10), kind: "list", email: "press@example.com", name: "Press desk", org: "Local paper", note: "Weekly records", status: "new" },
+    { id: 2, created_at: iso(40), kind: "newsroom", email: "news@example.com", name: "Newsroom", org: "City desk", team_size: "4", status: "handled" },
   ],
   follows: {
     total: 6, following_users: 6, weekly_email_on: 5,
@@ -62,13 +62,13 @@ export const PREVIEW = {
   },
   emails: {
     billing: [{ kind: "trial_ending", sent_at: iso(6), user_id: people[0].id }],
-    alerts: people.filter((p) => p.weekly_email).map((p) => ({ user_id: p.id, last_sent: iso(30) })),
+    alerts: people.filter((p) => p.weekly_email).map((p) => ({ user_id: p.id, email: p.email, last_sent: iso(30) })),
     recent: [{ at: iso(6), to: "alex.reader@example.com", subject: "Your free trial of Pro ends soon", status: "delivered" }],
     resend: true,
   },
   billing: {
     revenue: { configured: true, live: false, mrr: 0, arr: 0, active: 0, trialing: 1, canceling: 0, revenue_30d: 0, charges_30d: 0, failed_30d: 0, refunds_30d: 0, available: 0, pending: 0, recent: [], subscriptions: [{ id: "sub_preview", status: "trialing", email: "alex.reader@example.com", plan: "monthly", cancel_at_period_end: false }] },
-    subscriptions: people.filter((p) => p.plan).map((p) => ({ user_id: p.id, status: p.status, plan: p.plan, source: p.source, period_end: p.period_end, stripe_customer: p.stripe_customer })),
+    subscriptions: people.filter((p) => p.plan).map((p) => ({ user_id: p.id, email: p.email, status: p.status, plan: p.plan, source: p.source, period_end: p.period_end, stripe_customer: p.stripe_customer, stripe_sub: p.source === "stripe" ? "sub_preview" : null })),
     sources: { stripe: 2, app_store: 1, play_store: 0, comp: 1, other: 0 },
     revenuecat: { webhook: true, entitlement: "capitol_receipts_pro", android_key: false },
     plans: [{ name: "Pro monthly", price: "$5.99", lookup: "pro_monthly_599" }, { name: "Pro yearly", price: "$39.99", lookup: "pro_yearly_3999" }],
@@ -151,6 +151,12 @@ export function previewApi(action: string, body: Record<string, unknown> = {}) {
   if (action === "roadmap") return PREVIEW.roadmap;
   if (action === "announcements") return PREVIEW.announcements;
   if (action === "content") return PREVIEW.content;
+  if (action === "email_templates") return { templates: [
+    { key: "receipt", name: "Receipt", subject: "Your Capitol Receipts receipt", body: "Your payment went through and Pro is active." },
+    { key: "failed", name: "Payment failed", subject: "Your Capitol Receipts payment didn't go through", body: "Update your card to keep Pro." },
+    { key: "weekly_alert", name: "Weekly update", subject: "Your weekly Capitol Receipts update", body: "What the people you follow did this week, from public records." },
+    { key: "weekly_briefing", name: "Weekly briefing", subject: "Your week in Congress", body: "The trades, votes, laws, and lobbying from the last seven days." },
+  ] };
   if (action === "keys") return { keys: PREVIEW.me.keys, github: false, stripe_live: false };
   if (action === "search") {
     const q = String(body.q || "").toLowerCase();

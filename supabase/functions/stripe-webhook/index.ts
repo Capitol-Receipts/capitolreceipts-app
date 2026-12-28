@@ -6,6 +6,7 @@
 // invoice.payment_failed, invoice.upcoming, customer.subscription.trial_will_end.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { htmlToText } from "../_shared/email-poster.ts";
+import { applyEmailOverride } from "../_shared/email-overrides.ts";
 import * as M from "./emails.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -246,13 +247,14 @@ async function send(db: DB, ev: any) {
   if (!RESEND || !(await emailsOn(db))) return "emails off";
   const e = await buildEmail(db, ev);
   if (!e) return "no email";
+  const msg = await applyEmailOverride(db, e.kind, e.msg);
   // claim the event first so Stripe retries can't send twice
   const { error: claim } = await db.from("billing_email_log").insert({ event_id: ev.id, kind: e.kind, user_id: e.userId });
   if (claim) return claim.code === "23505" ? "already sent" : Promise.reject(claim);
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json", "Idempotency-Key": ev.id },
-    body: JSON.stringify({ from: FROM, to: [e.email], reply_to: REPLY_TO, subject: e.msg.subject, html: e.msg.html, text: htmlToText(e.msg.html) }),
+    body: JSON.stringify({ from: FROM, to: [e.email], reply_to: REPLY_TO, subject: msg.subject, html: msg.html, text: msg.text || htmlToText(msg.html) }),
   });
   if (!r.ok) {
     await db.from("billing_email_log").delete().eq("event_id", ev.id);

@@ -37,6 +37,7 @@ Everything privileged (Stripe, Resend, APNs, Apple, service role) runs in edge f
 | `RESEND_WEBHOOK_SECRET` | inbound-email | Signing secret (whsec_...) of the Resend webhook for received mail |
 | `SUPPORT_INBOX`, `ALERT_EMAIL` | support, inbound-email, admin, uptime | Optional. Where support mail and outage alerts go (default admin@squaredawaylabs.com) |
 | `APPLE_TEAM_ID`, `APPLE_SIWA_KEY_ID`, `APPLE_SIWA_KEY` | apple-token, account | Sign in with Apple token exchange and revocation |
+| `GH_ADMIN_TOKEN` | admin | Optional. Lets Data updates rerun the daily data update. Fine-grained token on `Capitol-Receipts/capitolreceipts-app` with **Actions: Read and write**, **Contents: Read**, and **Metadata: Read**. A classic token needs `repo` (or `public_repo`) plus `workflow`. Listing runs can work without the token on this public repo; starting a run cannot. |
 
 **GitHub Actions secret**: `SUPABASE_SERVICE_ROLE_KEY` (daily data load and alert sending).
 

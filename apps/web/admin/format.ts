@@ -1,5 +1,39 @@
 export const TZ = "America/New_York";
 
+const LABELS: Record<string, string> = {
+  app_store: "App Store", play_store: "Google Play", stripe: "Stripe", comp: "Comped",
+  past_due: "Past due", trialing: "Free week", active: "Active", canceled: "Canceled",
+  success: "Succeeded", failure: "Failed", cancelled: "Canceled", skipped: "Skipped",
+  bills: "Bills", lists: "List map", people: "People", appointees: "Appointees",
+  monthly: "Monthly", yearly: "Yearly", open: "Open", answered: "Answered", closed: "Closed",
+  spam: "Spam", resolved: "Fixed", dismissed: "Dismissed", new: "New", handled: "Handled",
+  removed: "Removed", receipt: "Receipt", failed: "Payment failed", upcoming: "Renewal reminder",
+  trial_ending: "Free week ending", canceling: "Cancellation scheduled", ended: "Pro ended",
+  support_reply: "Replied to support", support_open: "Reopened support", support_closed: "Closed support",
+  support_spam: "Marked support as spam", comp_pro: "Granted complimentary Pro", remove_comp: "Removed complimentary Pro",
+  send_reset: "Sent a password reset", user_suspend: "Suspended an account", user_unsuspend: "Restored an account",
+  user_delete: "Deleted an account", user_note: "Added an account note", report_resolved: "Marked a mistake report fixed",
+  report_dismissed: "Dismissed a mistake report", report_open: "Reopened a mistake report", report_reply: "Replied to a mistake report",
+  correction_add: "Published a correction", correction_update: "Edited a correction", correction_delete: "Deleted a correction",
+  job_rerun: "Reran a job", refund: "Refunded a payment", cancel_subscription: "Canceled a subscription",
+  billing_emails_on: "Turned billing emails on", billing_emails_off: "Turned billing emails off",
+  follow_email_off: "Turned weekly email off", follow_email_on: "Turned weekly email on", follow_resend: "Resent the latest alert",
+  signup_handled: "Marked a sign-up handled", signup_new: "Marked a sign-up new", signup_remove: "Removed a sign-up",
+  email_override_save: "Saved email copy", email_test_send: "Sent a test email", spend_import: "Imported ad spend",
+  campaign_add: "Saved a campaign", admin_add: "Added an admin", admin_remove: "Removed an admin", admin_role: "Changed an admin role",
+  roadmap_add: "Added a roadmap item", roadmap_update: "Updated a roadmap item", roadmap_delete: "Deleted a roadmap item",
+};
+
+export function label(v: unknown, fallback = "") {
+  const s = text(v);
+  if (!s) return fallback;
+  return LABELS[s] || s.replace(/_/g, " ");
+}
+
+export function actionName(v: unknown) {
+  return label(v, "Change");
+}
+
 export function text(v: unknown, fallback = "") {
   if (v == null) return fallback;
   const s = String(v);

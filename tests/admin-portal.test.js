@@ -57,7 +57,16 @@ test("hub bridge, CSP, and preview stay in the admin page", () => {
   assert.match(page, /location\.hash/);
   const api = read("apps/web/admin/api.ts");
   assert.match(api, /preview/);
+  assert.match(api, /admin\.capitolreceipts\.com/);
+  assert.match(api, /vercel\.app/);
   assert.match(read("apps/web/routes.json"), /frame-ancestors 'self' https:\/\/admin\.squaredawaylabs\.com/);
+});
+
+test("preview seed mode is refused on production hosts", () => {
+  const api = read("apps/web/admin/api.ts");
+  assert.match(api, /host === "admin\.capitolreceipts\.com"/);
+  assert.match(api, /endsWith\("\.capitolreceipts\.com"\)/);
+  assert.match(api, /endsWith\("\.vercel\.app"\)/);
 });
 
 test("roadmap still uses roadmap_items", () => {

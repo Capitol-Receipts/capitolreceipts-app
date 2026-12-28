@@ -1,21 +1,21 @@
-export type NavItem = { id: string; label: string; group: string; badge?: "support" | "reports" | "errors" };
+export type NavItem = { id: string; label: string; group: string; icon: string; badge?: "support" | "reports" | "errors" };
 
 export const NAV: NavItem[] = [
-  { id: "overview", label: "Overview", group: "Home" },
-  { id: "people", label: "People", group: "People" },
-  { id: "signups", label: "Sign-ups", group: "People" },
-  { id: "follows", label: "Follows", group: "People" },
-  { id: "billing", label: "Billing & revenue", group: "People" },
-  { id: "updates", label: "Data updates", group: "Records" },
-  { id: "reports", label: "Mistake reports", group: "Records", badge: "reports" },
-  { id: "corrections", label: "Corrections", group: "Records" },
-  { id: "support", label: "Support", group: "Inbox", badge: "support" },
-  { id: "communications", label: "Communications", group: "Inbox" },
-  { id: "analytics", label: "Analytics", group: "Insights" },
-  { id: "health", label: "System health & jobs", group: "Platform", badge: "errors" },
-  { id: "settings", label: "Settings", group: "Platform" },
-  { id: "audit", label: "Audit log", group: "Platform" },
-  { id: "roadmap", label: "Roadmap", group: "Platform" },
+  { id: "overview", label: "Overview", group: "Home", icon: "home" },
+  { id: "updates", label: "Data updates", group: "Records", icon: "refresh" },
+  { id: "reports", label: "Mistake reports", group: "Records", icon: "flag", badge: "reports" },
+  { id: "corrections", label: "Corrections", group: "Records", icon: "check" },
+  { id: "people", label: "People", group: "People", icon: "users" },
+  { id: "signups", label: "Sign-ups", group: "People", icon: "inbox" },
+  { id: "follows", label: "Follows", group: "People", icon: "star" },
+  { id: "billing", label: "Billing & revenue", group: "Money", icon: "card" },
+  { id: "support", label: "Support", group: "Inbox", icon: "chat", badge: "support" },
+  { id: "communications", label: "Communications", group: "Inbox", icon: "mail" },
+  { id: "analytics", label: "Analytics", group: "Insights", icon: "chart" },
+  { id: "health", label: "System health & jobs", group: "Platform", icon: "pulse", badge: "errors" },
+  { id: "settings", label: "Settings", group: "Platform", icon: "gear" },
+  { id: "audit", label: "Audit log", group: "Platform", icon: "list" },
+  { id: "roadmap", label: "Roadmap", group: "Platform", icon: "map" },
 ];
 
 export const ALIAS: Record<string, string> = {
