@@ -806,6 +806,7 @@ export type Database = {
           category: string | null
           cycle_total: number | null
           detail: NonNullable<Json>
+          fn: string | null
           id: string
           indexable: boolean
           light: NonNullable<Json>
@@ -818,6 +819,7 @@ export type Database = {
           category?: string | null
           cycle_total?: number | null
           detail?: NonNullable<Json>
+          fn?: never
           id: string
           indexable?: boolean
           light: NonNullable<Json>
@@ -829,6 +831,7 @@ export type Database = {
           category?: string | null
           cycle_total?: number | null
           detail?: NonNullable<Json>
+          fn?: never
           id?: string
           indexable?: boolean
           light?: NonNullable<Json>

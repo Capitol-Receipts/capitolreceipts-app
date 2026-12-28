@@ -195,7 +195,7 @@ const SOURCES = { // sitemap name -> table, columns, how to build the URL
   'judges': ['judges', 'id,name,updated_at', 'id', r => P('judge', r.id, r.name)],
   'bills': ['bills', 'key,title,updated_at', 'key&indexable=is.true', r => P('bill', r.key, r.title)],
   'votes': ['vote_index', 'key,title,updated_at', 'key&indexable=is.true', r => P('vote', r.key, r.title)],
-  'pacs': ['pacs', 'id,name,light->>fn,updated_at', 'id&indexable=is.true', r => P('pac', r.id, r.fn || r.name)],
+  'pacs': ['pacs', 'id,name,fn,updated_at', 'id&indexable=is.true', r => P('pac', r.id, r.fn || r.name)],
   'lobbying': ['lobby_clients', 'id,name,updated_at', 'id&indexable=is.true', r => P('lobbying', r.id, r.name)],
   'lobbying-firms': ['lobby_firms', 'id,name,updated_at', 'id&indexable=is.true', r => P('lobbying-firm', r.id, r.name)],
   'companies': ['companies', 'id,name,updated_at', 'id&indexable=is.true', r => P('company', r.id, r.name)],
@@ -242,7 +242,9 @@ async function fromStarts(table, cols, map, part) {
       after = `&key=gt.${enc(r[r.length - 1].key)}`;
     }
   };
-  for (let i = 0; i < n; i += 5) out.push(...await Promise.all(Array.from({ length: Math.min(5, n - i) }, (_, j) => range(first + i + j))));
+  // One range at a time: several at once each read wide rows, and together they pushed the small database past its
+  // 3-second limit on public reads.
+  for (let i = 0; i < n; i++) out.push(await range(first + i));
   return [].concat(...out);
 }
 async function sitemapFile(name) {
@@ -276,9 +278,13 @@ async function sitemapFile(name) {
     const rs = await fromStarts(table, cols, map, part);
     return rs.length ? urlset(rs.map(r => [url(r), r.updated_at])) : null;
   }
-  const from = (part - 1) * SM, size = 1000, reqs = [];
-  for (let f = from; f < from + SM; f += size) reqs.push(q(`${table}?select=${cols}&order=${order}`, { range: `${f}-${f + size - 1}` }));
-  const rs = [].concat(...(await Promise.all(reqs)));
+  // Pages of 1,000, one after another (not all at once), stopping after a short page.
+  const from = (part - 1) * SM, size = 1000, rs = [];
+  for (let f = from; f < from + SM; f += size) {
+    const page = await q(`${table}?select=${cols}&order=${order}`, { range: `${f}-${f + size - 1}` });
+    rs.push(...page);
+    if (page.length < size) break;
+  }
   if (!rs.length) return null;
   return urlset(rs.map(r => [url(r), r.updated_at]));
 }
