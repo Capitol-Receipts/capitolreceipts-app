@@ -15,8 +15,8 @@ function Confirm({ dlg, onClose }: { dlg: Dlg; onClose: () => void }) {
         <h2>{dlg.title}</h2>
         <p>{dlg.body}</p>
         <div className="stack">
-          {dlg.typed ? <label>Type {dlg.typed}<input value={typed} onChange={(e) => setTyped(e.target.value)} /></label> : null}
-          <label>Reason<input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+          {dlg.typed ? <label>Type {dlg.typed}<input type="text" value={typed} onChange={(e) => setTyped(e.target.value)} /></label> : null}
+          <label>Reason<input type="text" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
           <div className="bar">
             <button className="btn" disabled={reason.trim().length < 3 || (!!dlg.typed && typed.trim().toLowerCase() !== dlg.typed.toLowerCase())} onClick={() => { dlg.onOk(reason.trim(), typed.trim()); onClose(); }}>Confirm</button>
             <button className="btn secondary" onClick={onClose}>Cancel</button>
@@ -66,26 +66,33 @@ function Icon({ name }: { name: string }) {
 
 function Bars({ pairs, color }: { pairs: [string, number][]; color: string }) {
   if (!pairs.length || pairs.every((p) => !p[1])) return <div className="empty">No data yet.</div>;
-  const W = 640, H = 150, padL = 28, padB = 22, n = pairs.length || 1, mx = Math.max(1, ...pairs.map((p) => p[1])), bw = (W - padL) / n;
-  const ticks = [...new Set(mx <= 2 ? [0, mx] : [0, Math.round(mx / 2), mx])];
+  const mx = Math.max(1, ...pairs.map((p) => p[1]));
+  const mid = mx <= 1 ? 0 : Math.round(mx / 2);
+  const ticks = mx <= 1 ? [mx, 0] : [mx, mid, 0];
   const short = (isoDate: string) => {
     const d = new Date(isoDate + "T12:00:00Z");
     return Number.isNaN(d.getTime()) ? isoDate : d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   };
+  const marks = [0, Math.floor((pairs.length - 1) / 3), Math.floor(((pairs.length - 1) * 2) / 3), pairs.length - 1].filter((v, i, a) => a.indexOf(v) === i);
+  const red = color.includes("red");
   return (
-    <svg viewBox={`0 0 ${W} ${H + padB}`} role="img" aria-label="New accounts by day">
-      {ticks.map((t) => {
-        const y = H - (t / mx) * H;
-        return <g key={t}><line x1={padL} x2={W} y1={y} y2={y} stroke="var(--line)" /><text x={0} y={y + 4} fontSize="10" fill="var(--soft)">{t}</text></g>;
-      })}
-      {pairs.map((p, i) => {
-        const h = (p[1] / mx) * (H - 8);
-        return <rect key={p[0] + i} x={padL + i * bw + 2} y={H - h} width={Math.max(2, bw - 4)} height={h} rx="2" fill={color}><title>{short(p[0])}: {p[1]}</title></rect>;
-      })}
-      {[0, Math.floor((pairs.length - 1) / 3), Math.floor(((pairs.length - 1) * 2) / 3), pairs.length - 1].filter((v, i, a) => a.indexOf(v) === i).map((i) => (
-        <text key={i} x={padL + i * bw + bw / 2} y={H + 16} fontSize="10" fill="var(--soft)" textAnchor={i === 0 ? "start" : i === pairs.length - 1 ? "end" : "middle"}>{short(pairs[i]?.[0] || "")}</text>
-      ))}
-    </svg>
+    <div className="chart-wrap" role="img" aria-label="New accounts by day">
+      <div className="chart-body">
+        <div className="chart-y">{ticks.map((t) => <span key={t}>{t}</span>)}</div>
+        <div className={"chart-plot" + (mid ? " mid" : "")}>
+          {pairs.map((p, i) => {
+            const h = Math.max(p[1] ? 10 : 0, Math.round((p[1] / mx) * 82));
+            return (
+              <div className="chart-col" key={p[0] + i} title={short(p[0]) + ": " + p[1]}>
+                {p[1] ? <b>{p[1]}</b> : null}
+                <i className={(red ? "red" : "") + (p[1] ? "" : " zero")} style={{ height: p[1] ? h + "%" : "2px" }} />
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <div className="chart-x">{marks.map((i) => <span key={i}>{short(pairs[i]?.[0] || "")}</span>)}</div>
+    </div>
   );
 }
 
@@ -159,13 +166,25 @@ export default function AdminApp() {
   }, [boot, preview]);
 
   useEffect(() => {
+    document.body.classList.toggle("nav-open", drawerNav);
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setDrawerNav(false); };
+    if (drawerNav) addEventListener("keydown", onKey);
+    return () => { document.body.classList.remove("nav-open"); removeEventListener("keydown", onKey); };
+  }, [drawerNav]);
+
+  useEffect(() => {
     if (!me) return;
     api("badges").then(setBadges).catch(() => {});
   }, [me, view]);
 
   useEffect(() => {
-    const el = navRef.current?.querySelector('[aria-current="page"]');
-    if (el && "scrollIntoView" in el) (el as HTMLElement).scrollIntoView({ block: "nearest" });
+    const root = navRef.current;
+    const el = root?.querySelector('[aria-current="page"]') as HTMLElement | null;
+    if (!root || !el) return;
+    const top = el.offsetTop;
+    const bottom = top + el.offsetHeight;
+    if (top < root.scrollTop) root.scrollTop = Math.max(0, top - 8);
+    else if (bottom > root.scrollTop + root.clientHeight) root.scrollTop = bottom - root.clientHeight + 8;
   }, [view, drawerNav]);
 
   useEffect(() => {
@@ -180,38 +199,45 @@ export default function AdminApp() {
   const groups = [...new Set(NAV.map((n) => n.group))];
   const meta = TITLES[view];
   const live = me.keys?.STRIPE_LIVE;
+  const signOut = async () => { if (!preview) await client().auth.signOut(); setMe(null); };
 
   return (
     <div className={"app" + (collapsed ? " collapsed" : "")}>
       {drawerNav ? <div className="drawer-back" onClick={() => setDrawerNav(false)} /> : null}
       <nav className={"rail" + (collapsed ? " collapsed" : "") + (drawerNav ? " open" : "")} aria-label="Admin sections">
-        <div className="brand">{LOGO}{collapsed ? null : <>Capitol Receipts <em>Admin</em></>}</div>
-        <div className="nav-scroll" ref={navRef}>
-          {groups.map((g) => (
-            <div key={g}>
-              {collapsed ? null : <div className="nav-group">{g}</div>}
-              {NAV.filter((n) => n.group === g).map((n) => {
-                const count = n.badge === "support" ? badges.support_open : n.badge === "reports" ? badges.reports_open : n.badge === "errors" ? badges.recent_errors : 0;
-                return (
-                  <button key={n.id} className="nav" aria-current={view === n.id ? "page" : undefined} onClick={() => go(n.id)} title={n.label}>
-                    <span className="lab"><Icon name={n.icon} />{collapsed ? null : n.label}</span>
-                    {count ? <i>{count}</i> : null}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
+        <div className="rail-pin">
+          <div className="brand">{LOGO}{collapsed && !drawerNav ? null : <>Capitol Receipts <em>Admin</em></>}</div>
+          <div className="nav-scroll" ref={navRef}>
+            {groups.map((g) => (
+              <div key={g}>
+                {collapsed && !drawerNav ? null : <div className="nav-group">{g}</div>}
+                {NAV.filter((n) => n.group === g).map((n) => {
+                  const count = n.badge === "support" ? badges.support_open : n.badge === "reports" ? badges.reports_open : n.badge === "errors" ? badges.recent_errors : 0;
+                  return (
+                    <button key={n.id} className="nav" aria-current={view === n.id ? "page" : undefined} onClick={() => go(n.id)} title={n.label}>
+                      <span className="lab"><Icon name={n.icon} />{collapsed && !drawerNav ? null : n.label}</span>
+                      {count ? <i>{count}</i> : null}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+          <div className="rail-foot">
+            {collapsed && !drawerNav ? null : <div className="rail-who"><b>{me.email}</b><span>{label(me.role, "Owner")}</span></div>}
+            <button className="signout" onClick={signOut}>Sign out</button>
+            <button className="collapse" onClick={() => setCollapsed((c) => !c)} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}>{collapsed ? "Expand" : "Collapse"}</button>
+          </div>
         </div>
-        <button className="collapse" onClick={() => setCollapsed((c) => !c)} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}>{collapsed ? "»" : "« Collapse"}</button>
       </nav>
       <div className="shell">
       <header className={"top" + (collapsed ? " collapsed" : "")}>
-        <button className="btn ghost menu-btn" onClick={() => setDrawerNav((o) => !o)} aria-label="Open sections">Menu</button>
+        <button className="btn ghost menu-btn" onClick={() => setDrawerNav((o) => !o)} aria-label="Open sections" aria-expanded={drawerNav}>Menu</button>
         <div className="crumb">{meta?.title}</div>
-        <div className="search" style={{ position: "relative" }}>
+        <div className="search">
           <input ref={searchRef} type="search" placeholder="Search people, support, sign-ups. Press /" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" />
           {hits ? (
-            <div className="card" style={{ position: "absolute", top: 44, left: 0, right: 0, zIndex: 15 }}>
+            <div className="card search-hits">
               {(hits.users || []).map((u: Any) => <div key={u.id}><button className="btn ghost sm" onClick={() => { go("people"); setQ(""); setHits(null); location.hash = "people?id=" + u.id; }}>{u.email}</button></div>)}
               {(hits.support || []).map((s: Any) => <div key={"s" + s.id}><button className="btn ghost sm" onClick={() => { go("support"); setQ(""); }}>CR-{s.id} {s.email}</button></div>)}
               {!(hits.users || []).length && !(hits.support || []).length ? <div className="muted">No matches.</div> : null}
@@ -220,7 +246,6 @@ export default function AdminApp() {
         </div>
         <span className="pill-env">{preview ? "Preview" : live ? "Live" : "Test mode"}</span>
         {badges.needs_you ? <button className="needs" onClick={() => go(badges.support_open ? "support" : badges.reports_open ? "reports" : badges.past_due ? "billing" : "health")}>{badges.needs_you} need you</button> : null}
-        <div className="who"><span>{me.email}<br />{label(me.role, "Owner")}</span><button onClick={async () => { if (!preview) await client().auth.signOut(); setMe(null); }}>Sign out</button></div>
       </header>
       <main className={"stage" + (collapsed ? " collapsed" : "")}>
         <Section view={view} role={me.role || "owner"} note={note} go={go} preview={preview} />
@@ -345,20 +370,20 @@ function Overview({ data, go }: { data: Any; go: (v: string) => void }) {
         <Tile k="Following someone" v={num(s.following_users)} s={`${num(s.weekly_email_on)} get the weekly email`} />
       </div>
       <div className="grid2" style={{ marginTop: 14 }}>
-        <div className="card chart"><b>New accounts, last 30 days</b><Bars pairs={sig} color="var(--blue)" /></div>
-        <div className="card"><b>Needs you{needsCount ? ` (${needsCount})` : ""}</b>
-          {needs.length ? needs.map((n) => <button key={n.label} className="need-row" onClick={() => go(n.go)}>{n.label}</button>) : <div className="empty">Nothing needs you right now.</div>}
+        <div className="card chart"><b className="panel-title">New accounts, last 30 days</b><Bars pairs={sig} color="var(--blue)" /></div>
+        <div className="card"><b className="panel-title">Needs you{needsCount ? ` (${needsCount})` : ""}</b>
+          {needs.length ? <div className="need-list">{needs.map((n) => <button key={n.label} className="need-row" onClick={() => go(n.go)}>{n.label}<span>Open</span></button>)}</div> : <div className="empty">Nothing needs you right now.</div>}
         </div>
       </div>
       <h2>Data</h2>
       <div className="data-grid">
         <div><span>Records as of</span><b>{asOf(s.data_asof) || "Unknown"}</b></div>
-        <div><span>Last database refresh</span><b>{s.data_updated?.at ? dt(s.data_updated.at) : "Unknown"}</b>{s.data_updated?.at ? <small className="muted"> · {ago(s.data_updated.at)}</small> : null}</div>
+        <div><span>Last database refresh</span><b>{s.data_updated?.at ? dt(s.data_updated.at) : "Unknown"}</b>{s.data_updated?.at ? <small className="muted">{ago(s.data_updated.at)}</small> : null}</div>
         <div><span>Billing emails</span><b>{s.billing_emails_on ? "On" : "Off"}</b></div>
       </div>
       <h2>Recent changes</h2>
       <div className="tbl"><table><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>
-        {(data.recent || []).map((l: Any) => <tr key={l.id || l.at}><td>{dt(l.at)}</td><td>{text(l.admin)}</td><td>{actionName(l.action)}</td></tr>)}
+        {(data.recent || []).map((l: Any) => <tr key={l.id || l.at}><td data-label="When" className="nowrap">{dt(l.at)}</td><td data-label="Who">{text(l.admin)}</td><td data-label="What">{actionName(l.action)}</td></tr>)}
         {!(data.recent || []).length ? <tr><td colSpan={3} className="empty">No changes yet.</td></tr> : null}
       </tbody></table></div>
     </>
@@ -387,7 +412,7 @@ function People({ role, note, preview }: { role: string; note: (t: string) => vo
       <div className="bar">
         <input type="search" placeholder="Search by email" value={q} onChange={(e) => { setOff(0); setQ(e.target.value); }} aria-label="Search people" />
         <div className="seg">{[["all", "Everyone"], ["pro", "Pro"], ["trial", "Free week"], ["free", "Free"], ["past_due", "Past due"], ["comp", "Comped"]].map(([k, l]) => <button key={k} aria-pressed={only === k} onClick={() => { setOnly(k); setOff(0); }}>{l}</button>)}</div>
-        <label className="muted"><input type="checkbox" checked={includeTest} onChange={(e) => setIncludeTest(e.target.checked)} /> Include test accounts</label>
+        <label className="check"><input type="checkbox" checked={includeTest} onChange={(e) => setIncludeTest(e.target.checked)} /> Include test accounts</label>
         <button className="btn ghost" onClick={async () => {
           const rows: Any[] = []; let o = 0, tot = 1;
           while (o < tot && o < 5000) { const d = await api("users", { q, only, offset: o, limit: 200, include_test: includeTest }); rows.push(...d.rows); tot = d.total; o += 200; }
@@ -398,11 +423,11 @@ function People({ role, note, preview }: { role: string; note: (t: string) => vo
       <div className="tbl"><table><thead><tr><th>Account</th><th>Plan</th><th>Source</th><th className="numc">Following</th><th>Weekly email</th></tr></thead><tbody>
         {(data.rows || []).map((u: Any) => (
           <tr key={u.id} className="click" onClick={() => api("user_detail", { user_id: u.id }).then(setOpen).catch((e) => note(plainError(e.message)))}>
-            <td><b>{text(u.email)}</b>{u.confirmed ? "" : <> <span className="pill p-bad">Unconfirmed</span></>}<div className="muted">Joined {day(u.created_at)}. Last seen {ago(u.last_sign_in_at) || "never"}</div></td>
-            <td>{planPill(u)}</td>
-            <td>{u.source ? <span className="pill p-free">{label(u.source)}</span> : "None"}</td>
-            <td className="numc">{num(u.following)}</td>
-            <td>{u.weekly_email ? "Yes" : "No"}</td>
+            <td data-label="Account"><b>{text(u.email)}</b>{u.confirmed ? "" : <> <span className="pill p-bad">Unconfirmed</span></>}<div className="muted">Joined {day(u.created_at)}. Last seen {ago(u.last_sign_in_at) || "never"}</div></td>
+            <td data-label="Plan">{planPill(u)}</td>
+            <td data-label="Source">{u.source ? <span className="pill p-free">{label(u.source)}</span> : "None"}</td>
+            <td className="numc" data-label="Following">{num(u.following)}</td>
+            <td data-label="Weekly email">{u.weekly_email ? "Yes" : "No"}</td>
           </tr>
         ))}
         {!(data.rows || []).length ? <tr><td colSpan={5} className="empty">No one matches. Try a different search.</td></tr> : null}
@@ -474,10 +499,10 @@ function PersonDrawer({ person, role, note, preview, onClose, onChanged }: { per
                 : <button className="btn" onClick={() => ask("Comp Pro for 1 month", "Grant complimentary Pro to " + person.email + ".", (reason) => run("user_comp", { user_id: person.id, months: 1, reason }, "Pro granted for 1 month."))}>Comp Pro for 1 month</button>}
             </div> : null}
           </>}
-          {tab === "support" && ((person.support || []).length ? (person.support || []).map((s: Any) => <div key={s.id} className="card" style={{ marginBottom: 8 }}><b>CR-{s.id}</b> {text(s.status)}<p>{text(s.message)}</p></div>) : <div className="empty">No support threads for this account.</div>)}
+          {tab === "support" && ((person.support || []).length ? (person.support || []).map((s: Any) => <div key={s.id} className="note-item"><b>CR-{s.id}</b> {text(s.status)}<p>{text(s.message)}</p></div>) : <div className="empty">No support threads for this account.</div>)}
           {tab === "notes" && <>
-            {(person.notes || []).map((n: Any) => <div key={n.id} className="card" style={{ marginBottom: 8 }}><div className="muted">{n.admin} · {dt(n.created_at)}</div>{n.body}</div>)}
-            {can ? <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); run("user_note", { user_id: person.id, body: fd.get("body") }, "Note saved."); }}><textarea name="body" required placeholder="Add a note" /><button className="btn sm" type="submit">Save note</button></form> : null}
+            {(person.notes || []).map((n: Any) => <div key={n.id} className="note-item"><div className="muted">{n.admin} · {dt(n.created_at)}</div>{n.body}</div>)}
+            {can ? <form className="form" onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); run("user_note", { user_id: person.id, body: fd.get("body") }, "Note saved."); }}><label>Note<textarea name="body" required placeholder="Add a note" /></label><button className="btn sm" type="submit">Save note</button></form> : null}
           </>}
           {can ? <div className="stack" style={{ marginTop: 16 }}>
             <button className="btn secondary" onClick={() => run("user_reset", { user_id: person.id }, "Password reset email sent.")}>Send reset</button>
@@ -499,9 +524,9 @@ function Signups({ rows, note, reload }: { rows: Any[]; note: (t: string) => voi
   return <>
     <div className="bar"><button className="btn secondary" onClick={() => { csv(list, ["created_at", "kind", "email", "name", "org", "team_size", "note", "status"], "capitol-receipts-signups.csv"); note("CSV downloaded."); }}>Download CSV</button></div>
     <div className="tbl"><table><thead><tr><th>Date</th><th>Type</th><th>Email</th><th>Name</th><th>Organization</th><th>Status</th><th></th></tr></thead><tbody>
-      {list.map((s) => <tr key={s.id}><td>{day(s.created_at)}</td><td><span className="pill p-free">{label(s.kind)}</span></td><td><a href={"mailto:" + s.email}>{s.email}</a></td><td>{text(s.name)}</td><td>{text(s.org)}</td><td>{statusPill(s.status || "new")}</td>
-        <td className="bar"><button className="btn sm secondary" onClick={async () => { await api("signup_update", { id: s.id, status: s.status === "handled" ? "new" : "handled" }); note("Sign-up updated."); reload?.(); }}>{s.status === "handled" ? "Mark new" : "Mark handled"}</button>
-          <button className="btn sm danger" onClick={async () => { if (!confirm("Remove this sign-up from the list?")) return; await api("signup_remove", { id: s.id, reason: "Removed from admin" }); note("Sign-up removed."); reload?.(); }}>Remove</button></td></tr>)}
+      {list.map((s) => <tr key={s.id}><td data-label="Date" className="nowrap">{day(s.created_at)}</td><td data-label="Type"><span className="pill p-free">{label(s.kind, "Request")}</span></td><td data-label="Email"><a href={"mailto:" + s.email}>{s.email}</a></td><td data-label="Name">{text(s.name)}</td><td data-label="Organization">{text(s.org)}</td><td data-label="Status">{statusPill(s.status || "new")}</td>
+        <td data-label="Actions"><div className="row-actions"><button className="btn sm secondary" onClick={async () => { await api("signup_update", { id: s.id, status: s.status === "handled" ? "new" : "handled" }); note("Sign-up updated."); reload?.(); }}>{s.status === "handled" ? "Mark new" : "Mark handled"}</button>
+          <button className="btn sm danger" onClick={async () => { if (!confirm("Remove this sign-up from the list?")) return; await api("signup_remove", { id: s.id, reason: "Removed from admin" }); note("Sign-up removed."); reload?.(); }}>Remove</button></div></td></tr>)}
       {!list.length ? <tr><td colSpan={7} className="empty">No sign-ups yet. Marketing form requests will land here.</td></tr> : null}
     </tbody></table></div>
   </>;
@@ -516,7 +541,7 @@ function Follows({ data, note, preview }: { data: Any; note: (t: string) => void
     </div>
     <div className="tbl"><table><thead><tr><th>Account</th><th className="numc">Following</th><th className="numc">Stocks</th><th className="numc">Bills</th><th>Weekly email</th><th>Last alert</th></tr></thead><tbody>
       {(data.rows || []).map((r: Any) => <tr key={r.id || r.user_id} className="click" onClick={() => api("follow_detail", { user_id: r.id || r.user_id }).then(setOpen)}>
-        <td>{text(r.email)}</td><td className="numc">{num(r.following_n ?? (r.following || []).length)}</td><td className="numc">{num(r.stocks_n ?? (r.stocks || []).length)}</td><td className="numc">{num(r.bills_n ?? (r.bills || []).length)}</td><td>{r.weekly_email ? "Yes" : "No"}</td><td>{dt(r.last_alert) || "Never"}</td>
+        <td data-label="Account">{text(r.email)}</td><td className="numc" data-label="Following">{num(r.following_n ?? (r.following || []).length)}</td><td className="numc" data-label="Stocks">{num(r.stocks_n ?? (r.stocks || []).length)}</td><td className="numc" data-label="Bills">{num(r.bills_n ?? (r.bills || []).length)}</td><td data-label="Weekly email">{r.weekly_email ? "Yes" : "No"}</td><td data-label="Last alert" className="nowrap">{dt(r.last_alert) || "Never"}</td>
       </tr>)}
       {!(data.rows || []).length ? <tr><td colSpan={6} className="empty">Nobody is following anyone yet.</td></tr> : null}
     </tbody></table></div>
@@ -556,13 +581,13 @@ function Billing({ data, role, note, reload, preview }: { data: Any; role: strin
     {!data.revenuecat?.android_key ? <div className="wait" style={{ marginTop: 14 }}>Waiting on: RevenueCat Android key (owner). Pro cannot be bought on Android until that key is set.</div> : null}
     <h2>Plans</h2>
     <div className="tbl"><table><thead><tr><th>Plan</th><th>Price</th><th>Lookup key</th></tr></thead><tbody>
-      {(data.plans || []).map((p: Any) => <tr key={p.lookup}><td>{p.name}</td><td>{p.price}</td><td>{p.lookup}</td></tr>)}
+      {(data.plans || []).map((p: Any) => <tr key={p.lookup}><td data-label="Plan">{p.name}</td><td data-label="Price">{p.price}</td><td data-label="Lookup key">{p.lookup}</td></tr>)}
     </tbody></table></div>
     <p className="muted">Changing live prices needs the owner’s OK. This portal does not change them.</p>
     <h2>Recent payments</h2>
     <div className="tbl"><table><thead><tr><th>Date</th><th>Customer</th><th className="numc">Amount</th><th>Note</th><th></th></tr></thead><tbody>
-      {(r.recent || []).map((c: Any) => <tr key={c.id || c.at}><td>{dt((c.at || 0) * (c.at < 1e12 ? 1000 : 1))}</td><td>{text(c.email, "Unknown")}</td><td className="numc">{usd(c.amount)}</td><td>{c.refunded ? <span className="pill p-bad">Refunded</span> : text(c.desc)}</td>
-        <td>{canBill && c.id && !c.refunded ? <button className="btn sm ghost" onClick={async () => {
+      {(r.recent || []).map((c: Any) => <tr key={c.id || c.at}><td data-label="Date" className="nowrap">{dt((c.at || 0) * (c.at < 1e12 ? 1000 : 1))}</td><td data-label="Customer">{text(c.email, "Unknown")}</td><td className="numc" data-label="Amount">{usd(c.amount)}</td><td data-label="Note">{c.refunded ? <span className="pill p-bad">Refunded</span> : text(c.desc)}</td>
+        <td data-label="">{canBill && c.id && !c.refunded ? <button className="btn sm ghost" onClick={async () => {
           const reason = prompt("Reason for refunding " + usd(c.amount) + " to " + (c.email || "this customer") + "?");
           if (!reason) return;
           if (!confirm("Refund " + usd(c.amount) + "? This moves real money if Stripe is live.")) return;
@@ -573,8 +598,8 @@ function Billing({ data, role, note, reload, preview }: { data: Any; role: strin
     </tbody></table></div>
     <h2>Subscriptions on file</h2>
     <div className="tbl"><table><thead><tr><th>Account</th><th>Plan</th><th>Source</th><th>Status</th><th></th></tr></thead><tbody>
-      {(data.subscriptions || []).map((s: Any) => <tr key={s.user_id || s.id} className="click" onClick={() => { location.hash = "people?id=" + s.user_id; }}><td>{text(s.email, "Unknown account")}</td><td>{label(s.plan)}</td><td>{label(s.source, "None")}</td><td>{statusPill(s.status)}</td>
-        <td>{canBill && s.stripe_sub ? <button className="btn sm ghost" onClick={async () => {
+      {(data.subscriptions || []).map((s: Any) => <tr key={s.user_id || s.id} className="click" onClick={() => { location.hash = "people?id=" + s.user_id; }}><td data-label="Account">{text(s.email, "Unknown account")}</td><td data-label="Plan">{label(s.plan)}</td><td data-label="Source">{label(s.source, "None")}</td><td data-label="Status">{statusPill(s.status)}</td>
+        <td data-label="">{canBill && s.stripe_sub ? <button className="btn sm ghost" onClick={async () => {
           const reason = prompt("Reason for canceling this subscription?");
           if (!reason || !confirm("Cancel this Stripe subscription at period end?")) return;
           if (preview) { note("Preview only."); return; }
@@ -608,22 +633,22 @@ function Updates({ data, role, note, reload, preview, jobsOnly }: { data: Any; r
       </div>
       <h2>Cache copies</h2>
       <div className="tbl"><table><thead><tr><th>Kind</th><th>Updated</th></tr></thead><tbody>
-        {(data.meta?.cache || []).map((c: Any) => <tr key={c.kind}><td>{label(c.kind)}</td><td>{dt(c.updated_at)}</td></tr>)}
+        {(data.meta?.cache || []).map((c: Any) => <tr key={c.kind}><td data-label="Kind">{label(c.kind)}</td><td data-label="Updated" className="nowrap">{dt(c.updated_at)}</td></tr>)}
         {!(data.meta?.cache || []).length ? <tr><td colSpan={2} className="empty">No cache rows yet.</td></tr> : null}
       </tbody></table></div>
     </> : null}
     <h2>Uptime</h2>
     <div className="tbl"><table><thead><tr><th>Service</th><th>Status</th><th>Response</th><th>Last check</th></tr></thead><tbody>
-      {(data.meta?.status || []).map((x: Any) => <tr key={x.service}><td>{text(x.label)}</td><td>{x.ok ? <span className="pill p-pro">Up</span> : <span className="pill p-bad">Down</span>}</td><td>{x.last_ms != null ? x.last_ms + " ms" : ""}</td><td>{ago(x.checked_at)}</td></tr>)}
+      {(data.meta?.status || []).map((x: Any) => <tr key={x.service}><td data-label="Service">{text(x.label)}</td><td data-label="Status">{x.ok ? <span className="pill p-pro">Up</span> : <span className="pill p-bad">Down</span>}</td><td data-label="Response">{x.last_ms != null ? x.last_ms + " ms" : ""}</td><td data-label="Last check">{ago(x.checked_at)}</td></tr>)}
     </tbody></table></div>
     <h2>Daily update runs</h2>
     <div className="tbl"><table><thead><tr><th>Job</th><th>Result</th><th>Started</th></tr></thead><tbody>
-      {(data.runs || []).map((w: Any) => <tr key={w.id || w.at}><td>{w.url ? <a href={w.url} target="_blank" rel="noopener">{w.name}</a> : w.name}</td><td>{w.status !== "completed" ? <span className="pill p-wait">Running</span> : statusPill(w.conclusion)}</td><td>{dt(w.at)}</td></tr>)}
+      {(data.runs || []).map((w: Any) => <tr key={w.id || w.at}><td data-label="Job">{w.url ? <a href={w.url} target="_blank" rel="noopener">{w.name}</a> : w.name}</td><td data-label="Result">{w.status !== "completed" ? <span className="pill p-wait">Running</span> : statusPill(w.conclusion)}</td><td data-label="Started" className="nowrap">{dt(w.at)}</td></tr>)}
       {!(data.runs || []).length ? <tr><td colSpan={3} className="empty">Could not reach GitHub, or no runs yet.</td></tr> : null}
     </tbody></table></div>
     <h2>Schedule</h2>
     <div className="tbl"><table><thead><tr><th>Job</th><th>Where</th><th>When</th></tr></thead><tbody>
-      {(data.schedule || []).map((j: Any) => <tr key={j.name}><td>{j.name}</td><td>{j.where}</td><td>{j.when}</td></tr>)}
+      {(data.schedule || []).map((j: Any) => <tr key={j.name}><td data-label="Job">{j.name}</td><td data-label="Where">{j.where}</td><td data-label="When">{j.when}</td></tr>)}
     </tbody></table></div>
   </>;
 }
@@ -675,7 +700,7 @@ function Corrections({ rows, note, reload, canWrite }: { rows: Any[]; note: (t: 
       <div className="bar"><button className="btn" type="submit">{edit ? "Save correction" : "Publish correction"}</button>{edit ? <button className="btn secondary" type="button" onClick={() => setEdit(null)}>Cancel</button> : null}</div>
     </form> : null}
     <div className="tbl"><table><thead><tr><th>Fixed</th><th>Page</th><th>What changed</th><th></th></tr></thead><tbody>
-      {list.map((c) => <tr key={c.id}><td>{day(c.fixed_on)}</td><td>{text(c.page)}</td><td>{text(c.what)}</td><td>{canWrite ? <div className="bar"><button className="btn sm secondary" onClick={() => setEdit(c)}>Edit</button><button className="btn sm danger" onClick={async () => { if (confirm("Delete this correction from the public log?")) { await api("correction_delete", { id: c.id }); reload(); } }}>Delete</button></div> : null}</td></tr>)}
+      {list.map((c) => <tr key={c.id}><td data-label="Fixed">{day(c.fixed_on)}</td><td data-label="Page">{text(c.page)}</td><td data-label="What changed">{text(c.what)}</td><td data-label="">{canWrite ? <div className="bar"><button className="btn sm secondary" onClick={() => setEdit(c)}>Edit</button><button className="btn sm danger" onClick={async () => { if (confirm("Delete this correction from the public log?")) { await api("correction_delete", { id: c.id }); reload(); } }}>Delete</button></div> : null}</td></tr>)}
       {!list.length ? <tr><td colSpan={4} className="empty">No corrections logged yet.</td></tr> : null}
     </tbody></table></div>
   </>;
@@ -690,18 +715,18 @@ function Support({ rows, note, reload, canWrite, go }: { rows: Any[]; note: (t: 
   return <>
     <div className="bar"><div className="seg">{["open", "answered", "closed", "spam", "all"].map((k) => <button key={k} aria-pressed={f === k} onClick={() => setF(k)}>{label(k, k === "all" ? "All" : k)} ({k === "all" ? all.length : all.filter((r) => r.status === k).length})</button>)}</div></div>
     <div className="inbox">
-      <div>
+      <div className="inbox-list">
         {list.map((r) => <button key={r.id} className="thread" aria-current={current?.id === r.id} onClick={() => setSel(r)}>
           <b>CR-{r.id}</b> {statusPill(r.status)}<div className="muted">{text(r.email)} · {dt(r.created_at)}</div>
           <div>{text(r.message).slice(0, 90)}</div>
         </button>)}
-        {!list.length ? <div className="card empty">Nothing here. New messages from Help and support land here.</div> : null}
+        {!list.length ? <div className="empty">Nothing here. New messages from Help and support land here.</div> : null}
       </div>
-      {current ? <div className="card">
+      {current ? <div className="inbox-detail">
         <b>CR-{current.id} · {TOPICS[current.topic] || current.topic}</b> {statusPill(current.status)}
         <div className="muted">{text(current.name)} {current.user_id ? <button className="btn secondary sm" onClick={() => { go("people"); location.hash = "people?id=" + current.user_id; }}>{current.email}</button> : <a href={"mailto:" + current.email}>{current.email}</a>}</div>
         <p style={{ whiteSpace: "pre-wrap" }}>{text(current.message)}</p>
-        {(current.replies || []).map((x: Any, i: number) => <div key={i} className="card" style={{ marginBottom: 8 }}><div className="muted">Reply by {x.by} · {dt(x.at)}</div>{x.text}</div>)}
+        {(current.replies || []).map((x: Any, i: number) => <div key={i} className="reply"><div className="muted">Reply by {x.by} · {dt(x.at)}</div>{x.text}</div>)}
         {canWrite && current.status !== "closed" && current.status !== "spam" ? <form className="stack" onSubmit={async (e) => {
           e.preventDefault(); const fd = new FormData(e.currentTarget);
           try { await api("support_reply", { id: current.id, text: fd.get("text"), close: false }); note("Reply sent."); reload(); } catch (err) { note(plainError((err as Error).message)); }
@@ -744,7 +769,7 @@ function EmailTemplates({ templates, can, note, reload }: { templates: Any[]; ca
   return <div className="mail-split">
     <div className="card form">
       <label>Template<select value={key} onChange={(e) => setKey(e.target.value)}>{list.map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}</select></label>
-      <label>Subject<input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder={t.default_subject || ""} /></label>
+      <label>Subject<input type="text" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder={t.default_subject || ""} /></label>
       <label>Note<textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder={t.default_body || ""} /></label>
       <p className="muted">Leave a field empty to keep the live copy. A note is added above the designed email. Use {"{amount}"}, {"{date}"}, {"{plan}"}, or {"{count}"} where they apply.</p>
       {can ? <div className="bar">
@@ -768,30 +793,44 @@ function Comms({ data, role, note, reload }: { data: Any; role: string; note: (t
     <div className="wait">Mass email to readers is held until the owner approves a send. You can still preview templates and read the send log.</div>
     <h2>Email templates</h2>
     <EmailTemplates templates={data.templates?.templates || []} can={can} note={note} reload={reload} preview={false} />
-    <h2>Billing emails</h2>
-    <div className="tbl"><table><thead><tr><th>Sent</th><th>Type</th></tr></thead><tbody>
-      {(e.billing || []).map((b: Any, i: number) => <tr key={i}><td>{dt(b.sent_at)}</td><td>{label(b.kind)}</td></tr>)}
-      {!(e.billing || []).length ? <tr><td colSpan={2} className="empty">None yet.</td></tr> : null}
-    </tbody></table></div>
-    <h2>Weekly updates</h2>
-    <div className="tbl"><table><thead><tr><th>Last sent</th><th>Account</th></tr></thead><tbody>
-      {(e.alerts || []).map((a: Any, i: number) => <tr key={i}><td>{dt(a.last_sent)}</td><td>{text(a.email, "Unknown account")}</td></tr>)}
-    </tbody></table></div>
-    <h2>Delivered through Resend</h2>
-    {(e.recent || []).length ? <div className="tbl"><table><thead><tr><th>When</th><th>To</th><th>Subject</th><th>Status</th></tr></thead><tbody>
-      {e.recent.map((x: Any, i: number) => <tr key={i}><td>{dt(x.at)}</td><td>{text(x.to)}</td><td>{text(x.subject)}</td><td>{statusPill(x.status || "sent")}</td></tr>)}
-    </tbody></table></div> : <div className="card muted">{e.resend ? "No recent emails, or Resend’s list is not available on this plan." : "Waiting on: Resend API key (owner)."}</div>}
-    <h2>Guides and public pages</h2>
-    <div className="tbl"><table><thead><tr><th>Page</th><th></th></tr></thead><tbody>
-      {(data.content?.guides || []).map((g: Any) => <tr key={g.slug}><td>{g.title}</td><td><a href={g.url} target="_blank" rel="noopener">Open</a></td></tr>)}
-    </tbody></table></div>
+    <div className="log-grid">
+      <section>
+        <h2>Billing emails</h2>
+        <div className="tbl"><table><thead><tr><th>Sent</th><th>Type</th></tr></thead><tbody>
+          {(e.billing || []).map((b: Any, i: number) => <tr key={i}><td data-label="Sent" className="nowrap">{dt(b.sent_at)}</td><td data-label="Type">{label(b.kind)}</td></tr>)}
+          {!(e.billing || []).length ? <tr><td colSpan={2} className="empty">None yet.</td></tr> : null}
+        </tbody></table></div>
+      </section>
+      <section>
+        <h2>Weekly updates</h2>
+        <div className="tbl"><table><thead><tr><th>Last sent</th><th>Account</th></tr></thead><tbody>
+          {(e.alerts || []).map((a: Any, i: number) => <tr key={i}><td data-label="Last sent" className="nowrap">{dt(a.last_sent)}</td><td data-label="Account">{text(a.email, "Unknown account")}</td></tr>)}
+          {!(e.alerts || []).length ? <tr><td colSpan={2} className="empty">None yet.</td></tr> : null}
+        </tbody></table></div>
+      </section>
+      <section>
+        <h2>Delivered through Resend</h2>
+        {(e.recent || []).length ? <div className="tbl"><table><thead><tr><th>When</th><th>To</th><th>Subject</th><th>Status</th></tr></thead><tbody>
+          {e.recent.map((x: Any, i: number) => <tr key={i}><td data-label="When" className="nowrap">{dt(x.at)}</td><td data-label="To">{text(x.to)}</td><td data-label="Subject">{text(x.subject)}</td><td data-label="Status">{statusPill(x.status || "sent")}</td></tr>)}
+        </tbody></table></div> : <div className="card muted">{e.resend ? "No recent emails, or Resend’s list is not available on this plan." : "Waiting on: Resend API key (owner)."}</div>}
+      </section>
+      <section>
+        <h2>Guides and public pages</h2>
+        <div className="tbl"><table><thead><tr><th>Page</th><th></th></tr></thead><tbody>
+          {(data.content?.guides || []).map((g: Any) => <tr key={g.slug}><td data-label="Page">{g.title}</td><td data-label=""><a href={g.url} target="_blank" rel="noopener">Open</a></td></tr>)}
+        </tbody></table></div>
+      </section>
+    </div>
     <h2>Hub announcements</h2>
-    {(data.announcements || []).map((a: Any) => <div className="card" key={a.id} style={{ marginBottom: 8 }}><b>{a.title}</b><p>{a.body}</p></div>)}
-    {can ? <form className="card form" onSubmit={async (ev) => { ev.preventDefault(); const fd = new FormData(ev.currentTarget); await api("announcement_save", { title: fd.get("title"), body: fd.get("body") }); note("Announcement saved."); reload(); }}>
-      <label>Title<input name="title" required /></label>
-      <label>Body<textarea name="body" /></label>
-      <button className="btn" type="submit">Save announcement</button>
-    </form> : null}
+    <div className="card">
+      {(data.announcements || []).map((a: Any) => <div className="announce" key={a.id}><b>{a.title}</b><p>{a.body}</p></div>)}
+      {!(data.announcements || []).length ? <div className="empty">No announcements yet. Saved notes appear on the hub.</div> : null}
+      {can ? <form className="form" onSubmit={async (ev) => { ev.preventDefault(); const fd = new FormData(ev.currentTarget); await api("announcement_save", { title: fd.get("title"), body: fd.get("body") }); note("Announcement saved."); reload(); }}>
+        <label>Title<input type="text" name="title" required /></label>
+        <label>Body<textarea name="body" /></label>
+        <button className="btn" type="submit">Save announcement</button>
+      </form> : null}
+    </div>
   </>;
 }
 
@@ -810,10 +849,10 @@ function Analytics({ data, role, note, reload }: { data: Any; role: string; note
     <div className="card chart"><Bars pairs={(a.daily || []).map((x: Any) => [x.date, x.signups || x.new_signups || 0])} color="var(--red)" /></div>
     <h2>Channels</h2>
     <div className="tbl"><table><thead><tr><th>Channel</th><th className="numc">Sign-ups</th><th className="numc">Paying Pro</th></tr></thead><tbody>
-      {(m.channels || []).map((x: Any) => <tr key={x.channel}><td>{x.channel}</td><td className="numc">{num(x.signups)}</td><td className="numc">{num(x.paid)}</td></tr>)}
+      {(m.channels || []).map((x: Any) => <tr key={x.channel}><td data-label="Channel">{x.channel}</td><td className="numc" data-label="Sign-ups">{num(x.signups)}</td><td className="numc" data-label="Paying Pro">{num(x.paid)}</td></tr>)}
     </tbody></table></div>
     {can ? <div className="grid2" style={{ marginTop: 14 }}>
-      <form className="card" onSubmit={async (e) => {
+      <form className="card form" onSubmit={async (e) => {
         e.preventDefault();
         const file = (e.currentTarget.elements.namedItem("file") as HTMLInputElement).files?.[0];
         if (!file) return;
@@ -821,21 +860,21 @@ function Analytics({ data, role, note, reload }: { data: Any; role: string; note
         catch (err) { note(plainError((err as Error).message)); }
       }}>
         <b>Import ad spend</b>
-        <input type="file" name="file" accept=".csv,text/csv" required />
-        <select name="platform"><option value="">Platform from the file</option>{["meta", "google", "tiktok", "other"].map((p) => <option key={p}>{p}</option>)}</select>
+        <label>CSV file<input type="file" name="file" accept=".csv,text/csv" required /></label>
+        <label>Platform<select name="platform"><option value="">Platform from the file</option>{["meta", "google", "tiktok", "other"].map((p) => <option key={p}>{p}</option>)}</select></label>
         <button className="btn" type="submit">Import</button>
       </form>
-      <form className="card" onSubmit={async (e) => {
+      <form className="card form" onSubmit={async (e) => {
         e.preventDefault(); const fd = new FormData(e.currentTarget);
         await api("campaign_save", { name: fd.get("name"), utm_campaign: fd.get("utm"), platform: fd.get("platform"), budget: fd.get("budget"), target_cac: fd.get("cac") });
         note("Campaign saved."); reload();
       }}>
         <b>Plan a campaign</b>
-        <input name="name" placeholder="Name" required />
-        <input name="utm" placeholder="utm_campaign tag" />
-        <select name="platform">{["meta", "google", "tiktok", "other"].map((p) => <option key={p}>{p}</option>)}</select>
-        <input name="budget" placeholder="Budget ($)" />
-        <input name="cac" placeholder="Target cost per paying ($)" />
+        <label>Name<input type="text" name="name" required /></label>
+        <label>Campaign tag<input type="text" name="utm" placeholder="utm_campaign" /></label>
+        <label>Platform<select name="platform">{["meta", "google", "tiktok", "other"].map((p) => <option key={p}>{p}</option>)}</select></label>
+        <label>Budget ($)<input type="text" name="budget" /></label>
+        <label>Target cost per paying ($)<input type="text" name="cac" /></label>
         <button className="btn" type="submit">Save</button>
       </form>
     </div> : null}
@@ -854,19 +893,19 @@ function Settings({ data, role, note, reload }: { data: Any; role: string; note:
       <div className="card"><b>Admins</b>
         {(data.admins || []).map((a: Any) => <div key={a.email} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "4px 0" }}>
           <span>{a.email}{a.email === data.me ? " (you)" : ""}</span>
-          <span>{role === "owner" && a.email !== data.me ? <select defaultValue={a.role || "owner"} onChange={async (e) => { await api("admin_role", { email: a.email, role: e.target.value }); note("Role saved."); }}>{ROLES.map((r) => <option key={r[0]} value={r[0]}>{r[1]}</option>)}</select> : text(a.role, "owner")}
+          <span>{role === "owner" && a.email !== data.me ? <select defaultValue={a.role || "owner"} onChange={async (e) => { await api("admin_role", { email: a.email, role: e.target.value }); note("Role saved."); }}>{ROLES.map((r) => <option key={r[0]} value={r[0]}>{r[1]}</option>)}</select> : label(a.role, "Owner")}
             {role === "owner" && a.email !== data.me ? <button className="btn sm ghost" onClick={async () => { await api("admin_remove", { email: a.email }); reload(); }}>Remove</button> : null}</span>
         </div>)}
-        {role === "owner" ? <form onSubmit={async (e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); await api("admin_add", { email: fd.get("email"), role: fd.get("role") }); note("Admin added."); reload(); }}>
-          <input type="email" name="email" required placeholder="Add an admin by email" />
-          <select name="role" defaultValue="support">{ROLES.map((r) => <option key={r[0]} value={r[0]}>{r[1]}</option>)}</select>
+        {role === "owner" ? <form className="form" onSubmit={async (e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); await api("admin_add", { email: fd.get("email"), role: fd.get("role") }); note("Admin added."); reload(); }}>
+          <label>Email<input type="email" name="email" required placeholder="Add an admin by email" /></label>
+          <label>Role<select name="role" defaultValue="support">{ROLES.map((r) => <option key={r[0]} value={r[0]}>{r[1]}</option>)}</select></label>
           <button className="btn" type="submit">Add</button>
         </form> : <p className="muted">Only an owner can add admins or change roles.</p>}
       </div>
     </div>
     <h2>Keys</h2>
     <div className="tbl"><table><thead><tr><th>Name</th><th>Set</th></tr></thead><tbody>
-      {Object.keys(keys).map((k) => <tr key={k}><td>{k}</td><td>{keys[k] ? "Yes" : "No"}</td></tr>)}
+      {Object.keys(keys).map((k) => <tr key={k}><td data-label="Name">{k}</td><td data-label="Set">{keys[k] ? "Yes" : "No"}</td></tr>)}
     </tbody></table></div>
     <p className="muted">This page shows whether a key is set. It never shows the value.</p>
   </>;
@@ -878,7 +917,7 @@ function Audit({ data }: { data: Any }) {
     <div className="bar"><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by admin, action, or reason" /></div>
     <div className="tbl"><table><thead><tr><th>When</th><th>Who</th><th>What</th><th>Reason</th><th>Source</th></tr></thead><tbody>
       {(data.rows || []).filter((l: Any) => !q || JSON.stringify(l).toLowerCase().includes(q.toLowerCase())).map((l: Any) => (
-        <tr key={l.id}><td>{dt(l.at)}</td><td>{text(l.admin)}</td><td>{actionName(l.action)}</td><td>{text(l.reason)}</td><td>{label(l.source, "Portal")}</td></tr>
+        <tr key={l.id}><td data-label="When" className="nowrap">{dt(l.at)}</td><td data-label="Who">{text(l.admin)}</td><td data-label="What">{actionName(l.action)}</td><td data-label="Reason">{text(l.reason) || "None"}</td><td data-label="Source">{label(l.source, "Portal")}</td></tr>
       ))}
       {!(data.rows || []).length ? <tr><td colSpan={5} className="empty">No changes yet.</td></tr> : null}
     </tbody></table></div>
@@ -907,17 +946,17 @@ function Roadmap({ data, note, reload, canWrite }: { data: Any; note: (t: string
         </div>
       ))}
     </section>)}
-    {canWrite ? <form className="card" style={{ marginTop: 12, display: "grid", gap: 8 }} onSubmit={async (e) => {
+    {canWrite ? <form className="card form" style={{ marginTop: 12 }} onSubmit={async (e) => {
       e.preventDefault(); const fd = new FormData(e.currentTarget);
       await api("roadmap_save", { title: fd.get("title"), area: fd.get("area"), detail: fd.get("detail"), lane: fd.get("lane"), priority: fd.get("priority") });
       note("Added."); reload();
     }}>
       <b>Add an item</b>
-      <input name="title" required placeholder="What needs to happen" />
-      <input name="area" placeholder="Step" />
-      <textarea name="detail" placeholder="Who does it and any details" />
-      <select name="lane"><option value="now">Now</option><option value="next">Next</option><option value="later">Later</option></select>
-      <select name="priority"><option value="normal">Normal</option><option value="high">High</option><option value="critical">Blocks launch</option></select>
+      <label>Title<input type="text" name="title" required placeholder="What needs to happen" /></label>
+      <label>Area<input type="text" name="area" placeholder="Step" /></label>
+      <label>Details<textarea name="detail" placeholder="Who does it and any details" /></label>
+      <label>Lane<select name="lane"><option value="now">Now</option><option value="next">Next</option><option value="later">Later</option></select></label>
+      <label>Priority<select name="priority"><option value="normal">Normal</option><option value="high">High</option><option value="critical">Blocks launch</option></select></label>
       <button className="btn" type="submit">Add</button>
     </form> : null}
   </>;

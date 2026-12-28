@@ -9,6 +9,7 @@ const LABELS: Record<string, string> = {
   bills: "Bills", lists: "List map", people: "People", appointees: "Appointees",
   monthly: "Monthly", yearly: "Yearly", open: "Open", answered: "Answered", closed: "Closed",
   spam: "Spam", resolved: "Fixed", dismissed: "Dismissed", new: "New", handled: "Handled",
+  list: "List", newsroom: "Newsroom", team: "Team",
   removed: "Removed", receipt: "Receipt", failed: "Payment failed", upcoming: "Renewal reminder",
   trial_ending: "Free week ending", canceling: "Cancellation scheduled", ended: "Pro ended",
   support_reply: "Replied to support", support_open: "Reopened support", support_closed: "Closed support",
