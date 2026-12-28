@@ -126,6 +126,7 @@ export function capitolPoster(o: {
   </td></tr>
   <tr><td class="pad" bgcolor="${art.bandBg}" style="padding:22px 36px 32px 36px;background-color:${art.bandBg};">
     ${darkTop ? `<h1 class="h1-hero" style="margin:0 0 14px;font-family:${SANS};font-size:30px;font-weight:900;line-height:1.12;letter-spacing:-0.03em;color:#031C42;">${o.title}</h1>` : ""}
+    <!--cr-note-->
     ${o.body}
     <p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #C9D1E3;font-family:${SANS};font-size:12.5px;line-height:1.6;color:#475569;">${o.foot}</p>
   </td></tr>

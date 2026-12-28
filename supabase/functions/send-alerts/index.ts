@@ -6,7 +6,9 @@
 // {"mode":"briefing"} sends the weekly Pro briefing instead (Fridays, from .github/workflows/weekly-briefing.yml).
 import { parseBody, sendAlertsBody } from "../_shared/schemas.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import { capitolPoster, htmlToText } from "../_shared/email-poster.ts";
+import { htmlToText } from "../_shared/email-poster.ts";
+import { applyOverrideCopy, loadEmailOverrides } from "../_shared/email-overrides.ts";
+import { alertHtml, briefingHtml } from "../_shared/alert-markup.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 // Server key: the new secret key (SUPABASE_SECRET_KEYS, named "default") only. The old service_role key is no
@@ -112,13 +114,6 @@ const tradeLine = (t: Trade, withWho: boolean) => `${withWho ? `<a href="${APP}/
 const section = (title: string, sub: string, lines: string[]) => `<tr><td style="padding:16px 0;border-top:1px solid #e6e8ec"><div style="font:700 17px/1.3 ${font};color:#0f1f40">${title}</div>${sub ? `<div style="font:13px ${font};color:#6b7280;margin-top:2px">${sub}</div>` : ""}
   <ul style="margin:8px 0 0;padding-left:18px;font:14px/1.6 ${font};color:#1f2937">${lines.map((l) => `<li style="margin-bottom:4px">${l}</li>`).join("")}</ul></td></tr>`;
 
-const shell = (pro: boolean, title: string, intro: string, parts: string[], foot: string) => `<div style="background:#f3f4f6;padding:24px 12px"><table role="presentation" width="100%" style="max-width:600px;margin:0 auto;background:#fff;border-radius:14px;padding:24px 28px">
-      <tr><td><div style="font:800 20px Arial,sans-serif"><span style="background:#c8323a;color:#fff;padding:2px 6px;border-radius:4px">Capitol</span> Receipts${pro ? ` <span style="font:700 11px Arial;background:#0f1f40;color:#fff;padding:3px 7px;border-radius:999px;vertical-align:middle">PRO</span>` : ""}</div>
-      <h1 style="font:800 24px/1.25 ${font};color:#0f1f40;margin:18px 0 4px">${title}</h1>
-      <p style="font:15px/1.5 Arial,sans-serif;color:#4b5563;margin:0 0 6px">${intro}</p></td></tr>
-      ${parts.join("")}
-      <tr><td style="padding-top:18px;font:12.5px/1.5 Arial,sans-serif;color:#6b7280">${foot}</td></tr></table></div>`;
-
 // bills: '119-hr-1' -> 'H.R. 1' and the key used in the lobbying summary ('HR1')
 const BTY: Record<string, string> = { hr: "H.R.", s: "S.", hjres: "H.J.Res.", sjres: "S.J.Res.", hres: "H.Res.", sres: "S.Res.", hconres: "H.Con.Res.", sconres: "S.Con.Res." };
 const billLabel = (k: string) => { const [, t, n] = k.split("-"); return `${BTY[t] || t.toUpperCase()} ${n}`; };
@@ -149,6 +144,7 @@ const weekKey = (d = new Date()) => { const t = new Date(Date.UTC(d.getUTCFullYe
 
 // The weekly Pro briefing: one shared email for every Pro subscriber who hasn't turned it off.
 async function briefing(db: any, dry: boolean) {
+  const overrides = await loadEmailOverrides(db);
   const now = Date.now(), wk = weekKey();
   const { data: prefs } = await db.from("user_prefs").select("user_id,alerts").filter("alerts->>email", "eq", "true");
   const uids = (prefs || []).filter((u: any) => (u.alerts || {}).briefing !== false).map((u: any) => u.user_id);
@@ -159,7 +155,7 @@ async function briefing(db: any, dry: boolean) {
   ]);
   const pro = new Set((subs || []).filter((s: any) => (s.status === "trialing" && s.trial_ends && new Date(s.trial_ends).getTime() > now) ||
     ((s.status === "active" || s.status === "past_due") && (!s.period_end || new Date(s.period_end).getTime() > now))).map((s: any) => s.user_id));
-  const logBy = new Map((logs || []).map((l: any) => [l.user_id, l]));
+  const logBy = new Map<string, any>((logs || []).map((l: any) => [l.user_id, l]));
   const targets = uids.filter((id: string) => pro.has(id) && (logBy.get(id)?.state || {}).briefing !== wk);
   if (!targets.length) return { users: uids.length, sent: 0, note: "nobody due" };
 
@@ -189,15 +185,15 @@ async function briefing(db: any, dry: boolean) {
     parts.push(section("Best stock pickers in Congress", "Purchases since January 2025 compared with the S&P 500 over the same days", top.map(([id, r]: any) => { const n: any = nb.get(id); return `<a href="${APP}/member/${id}" style="color:#0f1f40;font-weight:600;text-decoration:none">${esc(n?.name || id)}</a> (${esc(n?.party?.[0] || "")}-${esc(n?.state || "")}): ${(r.ret * 100).toFixed(0)}% vs ${(r.spx * 100).toFixed(0)}% for the S&P 500 across ${r.n} buys`; })));
   }
   if (!parts.length) return { users: targets.length, sent: 0, note: "nothing to report" };
-  const html = shell(true, "Your week in Congress", "The trades, votes, laws and lobbying fights from the last seven days, from public records.", parts,
-    `You get this because you have Pro. <a href="${APP}/?go=pro" style="color:#2557a8">Turn off the weekly briefing</a> in Alert settings. A committee link means the company's industry falls under a committee the member sits on; it isn't proof of wrongdoing.`);
+  const html = briefingHtml(parts, `You get this because you have Pro. <a href="${APP}/?go=pro" style="color:#2557a8">Turn off the weekly briefing</a> in Alert settings. A committee link means the company's industry falls under a committee the member sits on; it isn't proof of wrongdoing.`);
   let sent = 0; const errors: string[] = [];
   for (const id of targets) {
     if (dry) { sent++; continue; }
     const { data: ud } = await db.auth.admin.getUserById(id);
     const email = ud?.user?.email; if (!email) continue;
+    const built = applyOverrideCopy({ subject: `Your week in Congress: ${trades.length.toLocaleString()} new trades${close.length ? `, ${close.length} close votes` : ""}`, html }, overrides.weekly_briefing, { count: String(trades.length) });
     const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json", "Idempotency-Key": `briefing-${wk}-${id}` },
-      body: JSON.stringify({ from: FROM, to: [email], subject: `Your week in Congress: ${trades.length.toLocaleString()} new trades${close.length ? `, ${close.length} close votes` : ""}`, html }) });
+      body: JSON.stringify({ from: FROM, to: [email], subject: built.subject, html: built.html }) });
     if (r.ok) { sent++; const st = logBy.get(id)?.state || {}; await db.from("alert_log").upsert({ user_id: id, last_sent: logBy.get(id)?.last_sent || null, state: { ...st, briefing: wk } }); }
     else errors.push(`${r.status} ${(await r.text()).slice(0, 160)}`);
   }
@@ -212,6 +208,7 @@ Deno.serve(async (req) => {
   const dry = !!body.dry;
   if (!RESEND && !dry) return Response.json({ sent: 0, note: "RESEND_API_KEY not set" });
   const db = createClient(URL_, SERVICE, { auth: { persistSession: false } });
+  const overrides = await loadEmailOverrides(db);
   if (body.mode === "briefing") return Response.json(await briefing(db, dry));
 
   const { data: prefs, error } = await db.from("user_prefs").select("user_id,following,stocks,bills,alerts").filter("alerts->>email", "eq", "true");
@@ -305,20 +302,21 @@ Deno.serve(async (req) => {
     const email = ud?.user?.email;
     if (!email) { skipped++; continue; }
     const upsell = pro ? "" : `<tr><td style="padding:16px;background:#f3f4f6;border-radius:12px;font:14px/1.5 ${font};color:#1f2937"><b>Get these within hours of filing.</b> Pro sends same-day alerts, watches the stocks you pick, and flags every trade tied to a member's own committee. <a href="${APP}/?go=pro" style="color:#2557a8;font-weight:600">Try Pro free for 14 days</a></td></tr>`;
-    const html = capitolPoster({ title: pro ? "Your Capitol Receipts alerts" : "Your week in Congress", preheader: pro ? "New filings on the people, stocks, and bills you watch." : "What the people you follow did this week, from public records.", kicker: pro ? "PRO ALERTS" : "WEEKLY BRIEFING", pro, art: "ticker", body: `<p style="font:15px/1.6 Arial,sans-serif;color:#334155;margin:0 0 12px">${pro ? "New filings on the people, stocks, and bills you asked us to watch, from public records." : "What the people you follow did, from public records."}</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${parts.join("")}${upsell}</table>`, foot: `Trades are reported in ranges and can be filed up to 45 days after the trade. A committee link means the company's industry falls under a committee the member sits on; it is not proof of wrongdoing. <a href="${APP}" style="color:#2557A8">Change your alerts</a> in the app.` });
+    const html = alertHtml(pro, parts, upsell);
     const count = seenKeys.size;
     const subject = pro && count ? `${count} new trade${count === 1 ? "" : "s"} to know about` : pro && billParts.length ? "Updates on bills you watch" : pro ? "Your Capitol Receipts alerts" : "Your weekly Capitol Receipts update";
+    const built = applyOverrideCopy({ subject, html }, overrides[pro ? "pro_alert" : "weekly_alert"], { count: String(count) });
     if (dry) { sent++; continue; }
     // same alert on their iPhone, if they turned it on in the app
     try {
       const first = fresh.find((t) => seenKeys.has(t.key));
       const line = first ? plain(`${first.chamber === "Senate" ? "Sen." : "Rep."} ${first.name} ${what(first)}`) : plain(billParts[0] || "");
-      if (line) await pushTo(db, u.user_id, subject, count > 1 ? `${line}, and ${count - 1} more` : line, first ? { member: first.member_id } : {});
+      if (line) await pushTo(db, u.user_id, built.subject, count > 1 ? `${line}, and ${count - 1} more` : line, first ? { member: first.member_id } : {});
     } catch (e) { errors.push(`push ${String(e).slice(0, 120)}`); }
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: FROM, to: [email], subject, html, text: htmlToText(html) }),
+      body: JSON.stringify({ from: FROM, to: [email], subject: built.subject, html: built.html, text: built.text || htmlToText(built.html) }),
     });
     if (r.ok) { sent++; await db.from("alert_log").upsert({ user_id: u.user_id, last_sent: new Date().toISOString(), state }); }
     else errors.push(`${r.status} ${(await r.text()).slice(0, 200)}`);

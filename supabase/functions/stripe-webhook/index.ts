@@ -6,6 +6,7 @@
 // invoice.payment_failed, invoice.upcoming, customer.subscription.trial_will_end.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { htmlToText } from "../_shared/email-poster.ts";
+import { applyEmailOverride } from "../_shared/email-overrides.ts";
 import * as M from "./emails.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -49,13 +50,13 @@ const planOfLine = (line: any): M.Plan => {
 };
 const subIdOfInvoice = (inv: any) => inv?.parent?.subscription_details?.subscription || inv?.subscription || null;
 
-type DB = ReturnType<typeof createClient>;
+type DB = ReturnType<typeof createClient<any>>;
 
 async function userFor(db: DB, customer: string | null, sub: any): Promise<string | null> {
   if (sub?.metadata?.user_id) return sub.metadata.user_id;
   if (!customer) return null;
   const { data } = await db.from("subscriptions").select("user_id").eq("stripe_customer", customer).maybeSingle();
-  return data?.user_id || null;
+  return (data?.user_id as string | undefined) || null;
 }
 
 // keep public.subscriptions in step with Stripe
@@ -77,7 +78,7 @@ async function sync(db: DB, ev: any) {
   // an ended web subscription must not overwrite a running App Store or complimentary one
   if (status === "canceled") {
     const { data: cur } = await db.from("subscriptions").select("source,status,stripe_sub").eq("user_id", userId).maybeSingle();
-    if (cur && ["app_store", "play_store", "comp"].includes(cur.source) && cur.status !== "canceled") return;
+    if (cur && ["app_store", "play_store", "comp"].includes(String(cur.source)) && cur.status !== "canceled") return;
     // a different (newer) Stripe subscription is on file and running: an old one ending changes nothing
     if (cur && cur.stripe_sub && cur.stripe_sub !== sub.id && cur.status !== "canceled") return;
   }
@@ -103,7 +104,7 @@ async function cardOf(invoiceId: string): Promise<string | undefined> {
 }
 
 // decide which billing email (if any) this event calls for
-async function buildEmail(db: DB, ev: any): Promise<{ kind: string; userId: string | null; email: string | null; msg: { subject: string; html: string } } | null> {
+async function buildEmail(db: DB, ev: any): Promise<{ kind: string; userId: string | null; email: string | null; msg: { subject: string; html: string }; vars: { amount?: string; date?: string; plan?: string; count?: string } } | null> {
   const o = ev.data.object;
   const emailOf = async (userId: string | null, fallback?: string | null) => {
     if (userId) {
@@ -125,18 +126,19 @@ async function buildEmail(db: DB, ev: any): Promise<{ kind: string; userId: stri
     if (ev.type === "invoice.paid") {
       if (!o.amount_paid) return null;
       const periodEnd = line?.period?.end || sub?.items?.data?.[0]?.current_period_end;
-      return { kind: "receipt", userId, email, msg: M.receipt({
-        amount: o.amount_paid, plan, paidAt: o.status_transitions?.paid_at || o.created, periodEnd,
+      const paidAt = o.status_transitions?.paid_at || o.created;
+      return { kind: "receipt", userId, email, vars: { amount: M.usd(o.amount_paid), date: M.day(paidAt), plan }, msg: M.receipt({
+        amount: o.amount_paid, plan, paidAt, periodEnd,
         number: o.number || undefined, card: await cardOf(o.id), invoiceUrl: o.hosted_invoice_url || undefined, pdfUrl: o.invoice_pdf || undefined, email,
       }) };
     }
     if (ev.type === "invoice.payment_failed") {
-      return { kind: "failed", userId, email, msg: M.failed({ amount: o.amount_due, plan, nextTry: o.next_payment_attempt || undefined, email }) };
+      return { kind: "failed", userId, email, vars: { amount: M.usd(o.amount_due), date: o.next_payment_attempt ? M.day(o.next_payment_attempt) : undefined, plan }, msg: M.failed({ amount: o.amount_due, plan, nextTry: o.next_payment_attempt || undefined, email }) };
     }
     // invoice.upcoming: remind yearly subscribers only (monthly would be noise), and not if they've already cancelled
     if (plan !== "yearly" || sub?.cancel_at_period_end || sub?.cancel_at || !o.amount_due) return null;
     const renewsAt = o.next_payment_attempt || line?.period?.start || o.period_end;
-    return { kind: "upcoming", userId, email, msg: M.upcoming({ amount: o.amount_due, plan, renewsAt, email }) };
+    return { kind: "upcoming", userId, email, vars: { amount: M.usd(o.amount_due), date: M.day(renewsAt), plan }, msg: M.upcoming({ amount: o.amount_due, plan, renewsAt, email }) };
   }
 
   if (ev.type === "customer.subscription.trial_will_end") {
@@ -145,7 +147,7 @@ async function buildEmail(db: DB, ev: any): Promise<{ kind: string; userId: stri
     const email = await emailOf(userId);
     if (!email) return null;
     const amount = o.items?.data?.[0]?.price?.unit_amount || 0;
-    return { kind: "trial_ending", userId, email, msg: M.trialEnding({ amount, plan: planOfSub(o), endsAt: o.trial_end, email }) };
+    return { kind: "trial_ending", userId, email, vars: { amount: M.usd(amount), date: M.day(o.trial_end), plan: planOfSub(o) }, msg: M.trialEnding({ amount, plan: planOfSub(o), endsAt: o.trial_end, email }) };
   }
 
   if (ev.type === "customer.subscription.updated") {
@@ -157,7 +159,7 @@ async function buildEmail(db: DB, ev: any): Promise<{ kind: string; userId: stri
     const email = await emailOf(userId);
     if (!email) return null;
     const endsAt = o.cancel_at || o.current_period_end || o.items?.data?.[0]?.current_period_end;
-    return { kind: "canceling", userId, email, msg: M.canceling({ plan: planOfSub(o), endsAt, email, trial: o.status === "trialing" }) };
+    return { kind: "canceling", userId, email, vars: { date: M.day(endsAt), plan: planOfSub(o) }, msg: M.canceling({ plan: planOfSub(o), endsAt, email, trial: o.status === "trialing" }) };
   }
 
   if (ev.type === "customer.subscription.deleted") {
@@ -165,7 +167,7 @@ async function buildEmail(db: DB, ev: any): Promise<{ kind: string; userId: stri
     const userId = await userFor(db, o.customer, o);
     const email = await emailOf(userId);
     if (!email) return null;
-    return { kind: "ended", userId, email, msg: M.ended({ email }) };
+    return { kind: "ended", userId, email, vars: {}, msg: M.ended({ email }) };
   }
   return null;
 }
@@ -246,13 +248,14 @@ async function send(db: DB, ev: any) {
   if (!RESEND || !(await emailsOn(db))) return "emails off";
   const e = await buildEmail(db, ev);
   if (!e) return "no email";
+  const msg = await applyEmailOverride(db, e.kind, e.msg, e.vars);
   // claim the event first so Stripe retries can't send twice
   const { error: claim } = await db.from("billing_email_log").insert({ event_id: ev.id, kind: e.kind, user_id: e.userId });
   if (claim) return claim.code === "23505" ? "already sent" : Promise.reject(claim);
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json", "Idempotency-Key": ev.id },
-    body: JSON.stringify({ from: FROM, to: [e.email], reply_to: REPLY_TO, subject: e.msg.subject, html: e.msg.html, text: htmlToText(e.msg.html) }),
+    body: JSON.stringify({ from: FROM, to: [e.email], reply_to: REPLY_TO, subject: msg.subject, html: msg.html, text: msg.text || htmlToText(msg.html) }),
   });
   if (!r.ok) {
     await db.from("billing_email_log").delete().eq("event_id", ev.id);

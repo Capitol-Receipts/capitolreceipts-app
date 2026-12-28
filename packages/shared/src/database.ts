@@ -25,6 +25,7 @@ export type Database = {
           detail: Json | null
           id: number
           reason: string | null
+          source: string | null
         }
         ComputedFields: never
         Insert: {
@@ -37,6 +38,7 @@ export type Database = {
           detail?: Json | null
           id?: never
           reason?: string | null
+          source?: string | null
         }
         Update: {
           action?: string
@@ -48,6 +50,32 @@ export type Database = {
           detail?: Json | null
           id?: never
           reason?: string | null
+          source?: string | null
+        }
+        Relationships: []
+      }
+      admin_user_notes: {
+        Row: {
+          admin: string
+          body: string
+          created_at: string
+          id: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin: string
+          body: string
+          created_at?: string
+          id?: never
+          user_id: string
+        }
+        Update: {
+          admin?: string
+          body?: string
+          created_at?: string
+          id?: never
+          user_id?: string
         }
         Relationships: []
       }
@@ -480,6 +508,31 @@ export type Database = {
           id?: never
           page?: string | null
           what?: string
+        }
+        Relationships: []
+      }
+      email_template_overrides: {
+        Row: {
+          body: string | null
+          key: string
+          subject: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string | null
+          key: string
+          subject?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          body?: string | null
+          key?: string
+          subject?: string | null
+          updated_at?: string
+          updated_by?: string | null
         }
         Relationships: []
       }
@@ -980,6 +1033,7 @@ export type Database = {
           message: string
           note: string | null
           page: string | null
+          replies: NonNullable<Json>
           resolved_at: string | null
           status: string
         }
@@ -991,6 +1045,7 @@ export type Database = {
           message: string
           note?: string | null
           page?: string | null
+          replies?: NonNullable<Json>
           resolved_at?: string | null
           status?: string
         }
@@ -1001,6 +1056,7 @@ export type Database = {
           message?: string
           note?: string | null
           page?: string | null
+          replies?: NonNullable<Json>
           resolved_at?: string | null
           status?: string
         }
@@ -1218,6 +1274,7 @@ export type Database = {
           name: string | null
           note: string | null
           org: string | null
+          status: string
           team_size: string | null
         }
         ComputedFields: never
@@ -1229,6 +1286,7 @@ export type Database = {
           name?: string | null
           note?: string | null
           org?: string | null
+          status?: string
           team_size?: string | null
         }
         Update: {
@@ -1239,6 +1297,7 @@ export type Database = {
           name?: string | null
           note?: string | null
           org?: string | null
+          status?: string
           team_size?: string | null
         }
         Relationships: []
@@ -1558,12 +1617,37 @@ export type Database = {
     }
     Functions: {
       admin_activation: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_analytics: { Args: { p_days?: number }; Returns: Json }
+      admin_audit: {
+        Args: {
+          p_action?: string
+          p_lim?: number
+          p_off?: number
+          p_q?: string
+        }
+        Returns: Json
+      }
       admin_db_stats: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_follows: {
+        Args: { p_lim?: number; p_off?: number; p_only?: string; p_q?: string }
+        Returns: Json
+      }
       admin_import_spend: { Args: { p_rows: Json }; Returns: number }
+      admin_is_test_email: { Args: { p_email: string }; Returns: boolean }
+      admin_job_meta: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_marketing: { Args: { p_days?: number }; Returns: Json }
       admin_overview: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_run_metrics: { Args: Record<PropertyKey, never>; Returns: number }
+      admin_search: { Args: { p_q: string }; Returns: Json }
+      admin_user_detail: { Args: { p_id: string }; Returns: Json }
       admin_users: {
-        Args: { p_lim?: number; p_off?: number; p_only?: string; p_q?: string }
+        Args: {
+          p_include_test?: boolean
+          p_lim?: number
+          p_off?: number
+          p_only?: string
+          p_q?: string
+        }
         Returns: Json
       }
       build_light: { Args: { kind: string }; Returns: Json }
